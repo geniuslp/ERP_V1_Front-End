@@ -12,6 +12,7 @@ export const FALLBACK_DEPARTMENTS: Department[] = [
   ['PD', 'Production'],
   ['PJ', 'Project'],
   ['PS', 'Project Support'],
+  ['EN', 'Engineer'],
 ].map(([dept_code, dept_name], i) => ({ id: -(i + 1), dept_code, dept_name, sort_order: i, is_active: true }))
 
 // One fetch per page session and mode; a failed fetch is not cached so a later mount retries.
