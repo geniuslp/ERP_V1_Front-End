@@ -1,5 +1,5 @@
 import { jobTypeLabel } from '@/constants/jobTypes'
-import SignerId from '@/components/print/SignerId'
+import { signerNameFontPt } from '@/utils/signerName'
 import { paginateRows } from '@/utils/printPagination'
 import FormattedNote from '@/components/common/FormattedNote'
 import React, { useEffect, useRef, useState } from 'react'
@@ -19,7 +19,6 @@ import { thaiBahtText } from '@/utils/thaiBahtText'
 export interface POUserSignature {
   user_id: number
   full_name: string
-  username?: string // printed in the Authorized Signature box (approval by user ID, no signature image)
   approved_at?: string | null
   signature_data_url: string
 }
@@ -42,8 +41,6 @@ export interface POItem {
   // `disc` is the raw number entered on the line; its unit (percent vs baht)
   // is given by `discType` — never assume percent.
   disc: number; discType?: DiscType; vatPct: number; whtPct: number
-  // ส่วนลดที่ 2 / 3 (%), each taken from what the previous round left (same as erp-api po_calc.go).
-  disc2?: number; disc3?: number
 }
 export interface POData {
   poNo: string; poDate: string; prNo: string; deliveryDate: string
@@ -73,10 +70,6 @@ export interface POData {
   }
   items: POItem[]
   extraDiscAmt: number; shippingAmt: number; remark: string
-  // The PO's whole end-of-bill Special Discount (migration 066) — always shown in the Special Discount row;
-  // the backend already took it out of extraDiscAmt when it was averaged. ส่วนลดที่ 2 / 3 are NOT in it:
-  // they come off each line's Total (lineStepDisc).
-  specialDiscAmt?: number
   useDiscount: boolean; useVat: boolean; useWht: boolean
   // Header-level authoritative amounts from GET /po/:id/print-data — po.vat_amount/
   // wht_amount/total_amount/net_amount. vatAmt replaces the old (broken) per-line
@@ -148,8 +141,6 @@ function normalizeItem(raw: Partial<POItem> & Record<string, any>): POItem {
     unit: raw.unit ?? '',
     pricePerUnit: raw.pricePerUnit ?? 0,
     disc: raw.disc ?? 0,
-    disc2: raw.disc2 ?? 0,
-    disc3: raw.disc3 ?? 0,
     discType: raw.discType ?? 'pct',
     vatPct: raw.vatPct ?? 0,
     whtPct: raw.whtPct ?? 0,
@@ -183,24 +174,9 @@ function normalizeData(raw: POData): POData {
 // (first time or after an edit of an approved PO) or rejected. APPROVED and later statuses print clean.
 const PO_NOT_APPROVED_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'PENDING_REAPPROVAL', 'REJECTED']
 
-// ส่วนลดที่ 2 / 3 in baht: sequential % of what is left after the first discount (its baht amount counts too,
-// exactly like the backend), rounded per round to satang. They come off the line's Total.
-const r2 = (v:number) => Math.round(v*100)/100
-const lineStepDisc = (it:POItem) => {
-  const b = it.qty*it.pricePerUnit
-  let left = b - calcDisc(b, it.disc, it.discType ?? 'pct')
-  let sum = 0
-  for (const p of [it.disc2 ?? 0, it.disc3 ?? 0]) {
-    if (!p) continue
-    const d = r2(left*p/100)
-    sum += d
-    left -= d
-  }
-  return sum
-}
 const lineAmt = (it:POItem) => {
   const b = it.qty*it.pricePerUnit
-  return (it.discType==='amt' ? b : b-calcDisc(b,it.disc,'pct')) - lineStepDisc(it)
+  return it.discType==='amt' ? b : b-calcDisc(b,it.disc,'pct')
 }
 const lineVat = (it:POItem) => lineAmt(it)*it.vatPct/100
 const lineWht = (it:POItem) => lineAmt(it)*it.whtPct/100
@@ -228,7 +204,7 @@ function calcSummary(data:POData) {
   // up as a discount anywhere.
   const lineAmtDiscSum = sumLineAmtDiscounts(
     data.items.map(it=>({ discType: it.discType, disc: it.disc, qty: it.qty, unitPrice: it.pricePerUnit })))
-  const disc = (data.useDiscount ? data.extraDiscAmt : 0) + lineAmtDiscSum + (data.specialDiscAmt ?? 0)
+  const disc = (data.useDiscount ? data.extraDiscAmt : 0) + lineAmtDiscSum
   const afterDisc = subtotal - disc
   const whtRates = [...new Set(data.items.filter(i=>i.whtPct>0).map(i=>i.whtPct))]
   const whtRate = whtRates.length>0 ? whtRates[0] : 0
@@ -261,7 +237,7 @@ const CSS = `
   }
   .po-page{width:210mm;height:297mm;padding:6mm 8mm 12mm 8mm;display:flex;flex-direction:column;box-sizing:border-box;overflow:hidden;position:relative;}
   .po-watermark{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(-38deg);
-    font-size:205pt;font-weight:800;letter-spacing:10px;color:#000;opacity:0.12;
+    font-size:130pt;font-weight:800;letter-spacing:10px;color:#000;opacity:0.12;
     white-space:nowrap;pointer-events:none;user-select:none;z-index:0;font-family:'Cordia New','Sarabun',sans-serif;}
   .po-box-first{border-bottom:1px solid #000;}
   .po-box{border:1px solid #000;border-top:none;}
@@ -417,14 +393,16 @@ const ItemRow = ({row,rowRef}:{row:POItem;rowRef?:React.Ref<HTMLTableRowElement>
     <td style={{textAlign:'right'}}>{row.pricePerUnit?thb(row.pricePerUnit):''}</td>
     {/* amt-type discounts are never shown per line — they're rolled into the
         summary box's Special Discount instead (see calcSummary). */}
-    {/* Every % round on the line, e.g. "5% + 3% + 2%" (an amt-type first discount is not shown, see above). */}
-    <td style={{textAlign:'center'}}>{[row.discType==='pct' ? row.disc : 0, row.disc2 ?? 0, row.disc3 ?? 0].filter((p)=>p>0).map((p)=>`${p}%`).join(' + ')}</td>
+    <td style={{textAlign:'center'}}>{row.disc && row.discType==='pct' ? `${row.disc}%` : ''}</td>
     <td style={{textAlign:'right'}}>{row.desc?thb(lineAmt(row)):''}</td>
   </tr>
 )
 
-const POFooter = ({data}:{data:POData}) => {
+// blank = the footer frame printed on every page except the last: same boxes, labels and height (the values are
+// rendered but hidden, so the frame lines up with the last page's), without any of the document's data.
+const POFooter = ({data,blank=false}:{data:POData;blank?:boolean}) => {
   const s = calcSummary(data)
+  const v: React.CSSProperties|undefined = blank ? {visibility:'hidden'} : undefined
   // VAT has no per-line rate column anywhere in the schema — po.go's PrintData
   // handler always hardcodes item VatPct to 0 (see its own comment: "PO-level
   // VAT is a flat 7%"), same flat rate POItemsTable.tsx's own "VAT 7%" column
@@ -440,9 +418,9 @@ const POFooter = ({data}:{data:POData}) => {
         <div style={{display:'flex',borderBottom:'1px solid #000'}}>
           <div style={{flex:1,padding:'4px 8px',borderRight:'1px solid #000',fontSize:'12pt',fontFamily:"'Cordia New',sans-serif"}}>
             <div style={{fontWeight:700,marginBottom:2}}>หมายเหตุ / Remark</div>
-            <FormattedNote value={data.remark} lineHeight="1.2" />
+            <div style={v}><FormattedNote value={data.remark} lineHeight="1.2" /></div>
             <div style={{marginTop:4,lineHeight:'1.2'}}>
-              <div><b>Delivery Date :</b>&nbsp;{data.deliveryDate}&nbsp;&nbsp;<b>Delivery Place :</b>&nbsp;{data.deliveryPlace}</div>
+              <div><b>Delivery Date :</b>&nbsp;<span style={v}>{data.deliveryDate}</span>&nbsp;&nbsp;<b>Delivery Place :</b>&nbsp;<span style={v}>{data.deliveryPlace}</span></div>
               {/* Contract Delivery had no real backing field (was a hardcoded
                   "***" placeholder) — repurposed to show the PO's receiver
                   contact instead of duplicating it in a separate ผู้รับของ
@@ -451,16 +429,16 @@ const POFooter = ({data}:{data:POData}) => {
                   from s.contact_phone) — repointed to receiver_phone so it
                   matches Contract Delivery's phone instead of an unrelated
                   number. */}
-              <div><b>Contract Delivery :</b>&nbsp;{data.receiverName?.trim() || '-'}&nbsp;&nbsp;<b>TEL :</b>&nbsp;{data.receiverPhone?.trim() || '-'}</div>
+              <div><b>Contract Delivery :</b>&nbsp;<span style={v}>{data.receiverName?.trim() || '-'}</span>&nbsp;&nbsp;<b>TEL :</b>&nbsp;<span style={v}>{data.receiverPhone?.trim() || '-'}</span></div>
             </div>
           </div>
           <div style={{width:'69.50mm',display:'flex',flexDirection:'column',fontSize:'12pt',fontFamily:"'Cordia New',sans-serif"}}>
-            <div className="sum-row"><span className="sum-l">Subtotal</span><span className="sum-v">{thb(s.subtotal)}</span></div>
-            <div className="sum-row"><span className="sum-l">Special Discount</span><span className="sum-v">-{thb(s.disc)}</span></div>
-            <div className="sum-row"><span className="sum-l">After Discount</span><span className="sum-v">{thb(s.afterDisc)}</span></div>
-            <div className="sum-row"><span className="sum-l">Value Added Tax {VAT_RATE_PCT}%</span><span className="sum-v">+{thb(s.totalVat)}</span></div>
-            {data.shippingAmt>0&&<div className="sum-row"><span className="sum-l">ค่าขนส่ง</span><span className="sum-v">+{thb(data.shippingAmt)}</span></div>}
-            {(whtPcts.length>0?whtPcts:[0]).map(w=><div key={w} className="sum-row"><span className="sum-l">Withholding Tax {w}%</span><span className="sum-v">-{thb(s.totalWht)}</span></div>)}
+            <div className="sum-row"><span className="sum-l">Subtotal</span><span className="sum-v"><span style={v}>{thb(s.subtotal)}</span></span></div>
+            <div className="sum-row"><span className="sum-l">Special Discount</span><span className="sum-v"><span style={v}>-{thb(s.disc)}</span></span></div>
+            <div className="sum-row"><span className="sum-l">After Discount</span><span className="sum-v"><span style={v}>{thb(s.afterDisc)}</span></span></div>
+            <div className="sum-row"><span className="sum-l">Value Added Tax {VAT_RATE_PCT}%</span><span className="sum-v"><span style={v}>+{thb(s.totalVat)}</span></span></div>
+            {data.shippingAmt>0&&<div className="sum-row"><span className="sum-l">ค่าขนส่ง</span><span className="sum-v"><span style={v}>+{thb(data.shippingAmt)}</span></span></div>}
+            {(whtPcts.length>0?whtPcts:[0]).map(w=><div key={w} className="sum-row"><span className="sum-l">Withholding Tax {w}%</span><span className="sum-v"><span style={v}>-{thb(s.totalWht)}</span></span></div>)}
             <div style={{flex:1,display:'flex'}}>
               <span style={{flex:1}}/>
               <span style={{width:'28mm',borderLeft:'1px solid #000'}}/>
@@ -469,12 +447,12 @@ const POFooter = ({data}:{data:POData}) => {
         </div>
         <div style={{display:'flex'}}>
           <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',padding:'6px 8px',borderRight:'1px solid #000',fontSize:'12pt',fontWeight:600,fontFamily:"'Cordia New',sans-serif"}}>
-            ( {thaiBahtText(s.netPay)} ){/* same figure as the Net Amount shown on the right (after withholding tax) */}
+            <span style={v}>( {thaiBahtText(s.netPay)} )</span>{/* same figure as the Net Amount shown on the right (after withholding tax) */}
           </div>
           <div style={{width:'69.50mm',display:'flex',alignItems:'center',fontSize:'12pt',fontFamily:"'Cordia New',sans-serif"}}>
             <div className="sum-row" style={{width:'100%'}}>
               <span className="sum-l" style={{color:NAVY,fontWeight:700}}>Net Amount</span>
-              <span className="sum-v" style={{color:NAVY,fontWeight:700,borderLeft:'none'}}>{thb(s.netPay)}</span>
+              <span className="sum-v" style={{color:NAVY,fontWeight:700,borderLeft:'none'}}><span style={v}>{thb(s.netPay)}</span></span>
             </div>
           </div>
         </div>
@@ -486,17 +464,18 @@ const POFooter = ({data}:{data:POData}) => {
             const creator = i === 0 ? data.created_by_username?.trim() : ''
             return (
               <div key={i} className="auth-col">
-                {/* Approval by user ID: creator / approver usernames, centred in the box; never a signature image. */}
-                <div className="auth-head" style={{position:'relative'}}>
-                  <div style={{position:'absolute',top:0,right:0,bottom:0,left:0,display:'flex',alignItems:'center',justifyContent:'center'}}>
-                    <SignerId name={sig ? sig.username || sig.full_name : creator} boxMm={48} />
-                  </div>
+                <div className="auth-head" style={creator && !sig?.signature_data_url && !sig?.full_name ? {position:'relative'} : undefined}>
+                  {!blank && (sig?.signature_data_url
+                    ? <SignatureImg src={sig.signature_data_url} alt={col.label} />
+                    : sig?.full_name
+                      ? <div style={{textAlign:'center',fontSize:`${signerNameFontPt(sig.full_name,48)}pt`}}>{sig.full_name}</div>
+                      : creator && <div style={{position:'absolute',top:0,right:0,bottom:0,left:0,display:'flex',alignItems:'center',justifyContent:'center',textAlign:'center',lineHeight:1,fontSize:`${signerNameFontPt(creator,48)}pt`}}>{creator}</div>)}
                 </div>
                 <div className="auth-body">
                   <div style={{fontWeight:600}}>{col.label}</div>
                 </div>
                 {/* Approver: the date of the LATEST approval (a re-approval after an edit replaces the first one), not the document date. */}
-                <div className="auth-date">({sig?.approved_at ? dayjs(sig.approved_at).format('DD/MM/YYYY') : data.poDate})</div>
+                <div className="auth-date"><span style={v}>({sig?.approved_at ? dayjs(sig.approved_at).format('DD/MM/YYYY') : data.poDate})</span></div>
               </div>
             )
           })}
@@ -564,12 +543,12 @@ const PurchaseOrderPrint: React.FC<Props> = ({ data: rawData, onReady }) => {
     const tMm = px2mm(refThead.current.getBoundingClientRect().height)
     const avail = PAGE_H_MM - BOTTOM_BUFFER_MM - (hMm + iMm + tMm)
     // Every row is measured as it really renders (a long name or a multi-line remark makes a row taller), so a page
-    // never overflows and the footer is always on the last page, at its bottom.
+    // never overflows. Every page carries the footer frame (empty except on the last page), so every page leaves room for it.
     const rowEls = data.items.map((_, i) => refRows.current[i])
     if (rowEls.some((el) => !el)) return
     const heights = rowEls.map((el) => px2mm(el!.getBoundingClientRect().height))
     // Every page uses the same row spacing; rows keep their order and a page that is full continues on the next one.
-    const idxPages = paginateRows(heights, avail, fMm, true)
+    const idxPages = paginateRows(heights, avail - fMm, 0, true)
     const result: POItem[][] = idxPages.map((ids) => ids.map((i) => data.items[i]))
     // Zero items would otherwise leave `result` empty (blank print): always emit at least one page.
     if (result.length === 0) result.push([])
@@ -622,15 +601,19 @@ const PurchaseOrderPrint: React.FC<Props> = ({ data: rawData, onReady }) => {
                 <POFooter data={data}/>
               </>
             ):(
-              <div style={{flex:1,display:'flex',flexDirection:'column'}}>
-                {/* Rows stay compact and in order; a filler row carries the column lines down to the bottom of the page. */}
-                <table className="po-tbl-inner" style={{width:'100%',height:'100%'}}>{TABLE_COLS}{TABLE_HEAD}
-                  <tbody>
-                    {rows.map((row,i)=><ItemRow key={i} row={row}/>)}
-                    <FillerTr/>
-                  </tbody>
-                </table>
-              </div>
+              <>
+                <div style={{flex:1,display:'flex',flexDirection:'column'}}>
+                  {/* Rows stay compact and in order; a filler row carries the column lines down to the footer frame. */}
+                  <table className="po-tbl-inner" style={{width:'100%',height:'100%'}}>{TABLE_COLS}{TABLE_HEAD}
+                    <tbody>
+                      {rows.map((row,i)=><ItemRow key={i} row={row}/>)}
+                      <FillerTr/>
+                    </tbody>
+                  </table>
+                </div>
+                {/* Same footer frame as the last page, without the document's data (it is printed on the last page only). */}
+                <POFooter data={data} blank/>
+              </>
             )}
           </div>
         )
