@@ -194,11 +194,13 @@ const POCreatePage: React.FC = () => {
   // both the no-PR flow and the PR-linked (disabled) field — a PR-linked
   // PO's project always matches its own order_type either way, so filtering
   // doesn't hide the already-selected value in practice.
+  // The project already on the form (e.g. auto-filled from a linked PR) always stays in the list so it keeps its
+  // "code - name" label even while order_type has not caught up yet.
   const projectOptions = useMemo(() => (
     orderType === 'stock'
-      ? projects.filter((p) => WAREHOUSE_PROJECT_CODES.includes(p.value))
-      : projects.filter((p) => !WAREHOUSE_PROJECT_CODES.includes(p.value))
-  ), [projects, orderType])
+      ? projects.filter((p) => WAREHOUSE_PROJECT_CODES.includes(p.value) || p.value === watchedProjectCode)
+      : projects.filter((p) => !WAREHOUSE_PROJECT_CODES.includes(p.value) || p.value === watchedProjectCode)
+  ), [projects, orderType, watchedProjectCode])
   const [projectDetails, setProjectDetails] = useState<Record<string, { projectName: string; budgetAmount?: number; spentAmount?: number; remainingAmount?: number }>>({})
   const [selectedProjectCode, setSelectedProjectCode] = useState<string | null>(null)
   const [items, setItems] = useState<POLineItem[]>([])
