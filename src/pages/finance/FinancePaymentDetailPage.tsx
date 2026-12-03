@@ -400,6 +400,13 @@ const FinancePaymentDetailPage: React.FC = () => {
       render: (v: number) => formatMoney(v),
     },
     {
+      title: 'จำนวนที่รับของแล้ว',
+      key: 'qty_received',
+      width: 140,
+      render: (_: unknown, r: POLine) =>
+        `${Number(r.qty_received ?? 0).toLocaleString()} ${r.unit_name ?? ''}`,
+    },
+    {
       title: 'สถานะ',
       dataIndex: 'status',
       key: 'status',

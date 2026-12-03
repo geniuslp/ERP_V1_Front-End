@@ -22,6 +22,7 @@ export interface CoverLine {
 }
 
 export interface CoverData {
+  projects: string // Project: project CODE only of every selected document, distinct, joined with ", "
   project: string // Subject: branch codes of the documents, e.g. "FAC-S, FAC-B"
   date: string // DD/MM/YYYY (print date)
   job: string // job codes of the lines' cost codes, e.g. "MS, EE"
@@ -47,27 +48,41 @@ const uniq = (xs: (string | null | undefined)[]) => [...new Set(xs.map((x) => (x
 
 /** The selected documents (GET /petty-cash/:id, with lines) → cover data. */
 export function buildCoverData(pcs: PettyCashRequisition[], requester: string): CoverData {
-  const lines: CoverLine[] = []
-  for (const pc of pcs) {
+  // One row per SELECTED DOCUMENT (3 ticked documents = 3 rows), each row summing that document's lines.
+  const lines: CoverLine[] = pcs.map((pc, idx) => {
+    let netPay = 0
+    let wht = 0
+    let amount = 0
+    const rates = new Set<number>()
     for (const l of pc.lines ?? []) {
       const base = (l.amount ?? l.qty * l.unit_price) - (l.line_discount ?? 0)
-      const wht = l.line_wht ?? 0
-      const amount = l.line_net ?? base + (l.line_vat ?? 0) - wht
+      const lw = l.line_wht ?? 0
+      const la = l.line_net ?? base + (l.line_vat ?? 0) - lw
       const whtBase = l.wht_base_amount ?? base
-      const rate = l.wht_rate ?? (wht > 0 && whtBase > 0 ? Math.round((wht / whtBase) * 1000) / 10 : null)
-      lines.push({
-        no: lines.length + 1,
-        pcNo: pc.pc_no,
-        project: (l.project_name ?? '').trim() || (l.project_code ?? pc.project_name ?? pc.project_code ?? ''),
-        supplier: l.supplier_name ?? '',
-        netPay: amount + wht,
-        whtRate: wht > 0 ? rate : null,
-        wht,
-        amount,
-      })
+      const rate = l.wht_rate ?? (lw > 0 && whtBase > 0 ? Math.round((lw / whtBase) * 1000) / 10 : null)
+      if (lw > 0 && rate != null) rates.add(rate)
+      wht += lw
+      amount += la
+      netPay += la + lw
     }
-  }
+    const project =
+      `${pc.project_display_code ?? pc.project_code ?? ''} ${pc.project_display_name ?? pc.project_name ?? ''}`.trim() ||
+      uniq((pc.lines ?? []).map((l) => l.project_name || l.project_code)).join(', ')
+    return {
+      no: idx + 1,
+      pcNo: pc.pc_no,
+      project,
+      supplier: uniq((pc.lines ?? []).map((l) => l.supplier_name)).join(', '),
+      netPay,
+      whtRate: wht > 0 && rates.size === 1 ? [...rates][0] : null, // one common rate → "3%"; mixed rates → amount only
+      wht,
+      amount,
+    }
+  })
   return {
+    projects: uniq(pcs.flatMap((p) => (p.project_display_code ?? p.project_code
+      ? [p.project_display_code ?? p.project_code]
+      : (p.lines ?? []).map((l) => l.project_code)))).join(', '),
     project: uniq(pcs.map((p) => p.branch_code)).join(', '),
     date: dayjs().format('DD/MM/YYYY'),
     job: uniq(pcs.flatMap((p) => (p.lines ?? []).map((l) => jobOfCostCode(l.cost_code)))).join(', '),
@@ -116,14 +131,14 @@ const CSS = `
 
 const COLS = (
   <colgroup>
-    <col style={{ width: '12mm' }} /><col /><col style={{ width: '70mm' }} />
+    <col style={{ width: '12mm' }} /><col style={{ width: '36mm' }} /><col /><col style={{ width: '70mm' }} />
     <col style={{ width: '32mm' }} /><col style={{ width: '26mm' }} /><col style={{ width: '32mm' }} />
   </colgroup>
 )
 const THEAD = (
   <thead>
     <tr>
-      <th>No.</th><th>Project</th><th>Supplier</th>
+      <th>No.</th><th>Doc No.</th><th>Project</th><th>Supplier</th>
       <th>Net Pay</th><th>WH</th><th>Amount</th>
     </tr>
   </thead>
@@ -153,12 +168,14 @@ const Head = ({ data, pageNum, totalPages }: { data: CoverData; pageNum: number;
       </div>
     </div>
     <div className="pcc-info">
-      <div><b>Subject :</b> {data.project || '-'}</div>
+      {/* grid fills row by row: left column = Project, Subject, Job, แผนก; right column = Date, ผู้ขอเบิก, มูลค่า */}
+      <div><b>Project :</b> {data.projects || '-'}</div>
       <div><b>Date :</b> {data.date}</div>
-      <div><b>Job :</b> {data.job || '-'}</div>
+      <div><b>Subject :</b> {data.project || '-'}</div>
       <div><b>ผู้ขอเบิก :</b> {data.payee || '-'}</div>
-      <div><b>แผนก :</b> {data.dept || '-'}</div>
+      <div><b>Job :</b> {data.job || '-'}</div>
       <div><b>มูลค่าเบิกเงินสดย่อย :</b> {fmt(data.totalAmount)} บาท</div>
+      <div><b>แผนก :</b> {data.dept || '-'}</div>
     </div>
   </>
 )
@@ -166,10 +183,8 @@ const Head = ({ data, pageNum, totalPages }: { data: CoverData; pageNum: number;
 const Row = ({ l }: { l: CoverLine }) => (
   <tr>
     <td className="pcc-c">{l.no}</td>
-    <td>
-      {l.project || '-'}
-      <div className="pcc-sub">{l.pcNo}</div>
-    </td>
+    <td className="pcc-c">{l.pcNo}</td>
+    <td>{l.project || '-'}</td>
     <td>{l.supplier || '-'}</td>
     <td className="pcc-r">{fmt(l.netPay)}</td>
     <td className="pcc-r">
@@ -182,7 +197,7 @@ const Row = ({ l }: { l: CoverLine }) => (
 
 const TotalRow = ({ data }: { data: CoverData }) => (
   <tr className="pcc-tot">
-    <td colSpan={4} className="pcc-r">Sum Total</td>
+    <td colSpan={5} className="pcc-r">Sum Total</td>
     <td className="pcc-r">{fmt(data.totalWht)}</td>
     <td className="pcc-r">{fmt(data.totalAmount)}</td>
   </tr>

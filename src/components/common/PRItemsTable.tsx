@@ -278,15 +278,36 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items.map((i: any) => i.code).join(',')])
 
-  // deductStock is only ever changed by the user's switch or by loading a
-  // saved value — never by stock lookup results. The backend reserves
-  // min(requested, stock), so a true flag on a zero-stock line is harmless.
-
-  // Zero-stock rule, derived from current row state (never a one-time snapshot):
-  // a row with a material whose looked-up stock is 0 — or has no stock row at all
-  // (the lookup omits null qty, and the picker lists every active material) — is
-  // treated as stock 0 once the lookup has finished. Display only: deductStock
-  // and the payload are untouched.
+  // "ตัดสต็อก" switch follows the stock lookup for lines the user has not touched: a freshly added line whose material has
+  // stock 0 (or no stock row at all — the lookup omits null qty) is switched OFF (red) automatically; if the material
+  // then turns out to have stock (e.g. the row's material is changed) an auto-switched-off line goes back ON. A line the
+  // user toggled by hand, and lines loaded from a saved PR (isExisting), are never changed by the lookup.
+  const touchedDeduct = useRef<Set<string>>(new Set())
+  const autoOffDeduct = useRef<Set<string>>(new Set())
+  useEffect(() => {
+    if (stockLoading) return
+    setItems((prev) => {
+      let changed = false
+      const next = prev.map((i: any) => {
+        if (!i.code || i.isExisting || touchedDeduct.current.has(i.key)) return i
+        const q = stockMap[i.code]
+        const noStock = q === undefined || q === 0
+        if (noStock && i.deductStock) {
+          autoOffDeduct.current.add(i.key)
+          changed = true
+          return { ...i, deductStock: false }
+        }
+        if (!noStock && !i.deductStock && autoOffDeduct.current.has(i.key)) {
+          autoOffDeduct.current.delete(i.key)
+          changed = true
+          return { ...i, deductStock: true }
+        }
+        return i
+      })
+      return changed ? next : prev
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stockMap, stockLoading])
   const addItem = () => {
     const no = items.length + 1
     setItems((prev) => [
@@ -345,6 +366,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
   }
 
   const toggleDeductStock = (key: string, value: boolean) => {
+    touchedDeduct.current.add(key)
     setItems((prev) => prev.map((i) => (i.key === key ? { ...i, deductStock: value } : i)))
   }
 
