@@ -21,10 +21,19 @@ export interface ICMovementMaterialOption {
   cost_subgroup_id: number
   unit: string
   qty_on_hand: number
+  /** Material subgroup (material master), the "กลุ่มย่อย" filter — same list as the PO/PR picker. */
+  mat_subgroup_id?: number | null
+  mat_subgroup_code?: string | null
+  mat_subgroup_name?: string | null
 }
 
 interface SelectOption {
   value: string
+  label: string
+}
+
+interface SubgroupOption {
+  value: number
   label: string
 }
 
@@ -69,7 +78,7 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
   const [materials, setMaterials] = useState<ICMovementMaterialOption[]>([])
   const [loading, setLoading] = useState(false)
 
-  const [selectedCostCode, setSelectedCostCode] = useState<string | undefined>(undefined)
+  const [selectedSubgroup, setSelectedSubgroup] = useState<number | undefined>(undefined)
   const [selectedMatName, setSelectedMatName] = useState<string | undefined>(undefined)
   const [search, setSearch] = useState('')
 
@@ -77,7 +86,7 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
     // With a movement id: the per-document route. Without one (single-save create flow): the
     // no-movement-id route, which needs both doc_type and job_code.
     if (!open || !projectCode || (!movementId && (!docType || !jobCode))) return
-    setSelectedCostCode(undefined)
+    setSelectedSubgroup(undefined)
     setSelectedMatName(undefined)
     setSearch('')
 
@@ -105,6 +114,9 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
               cost_subgroup_id: m.cost_subgroup_id,
               unit: m.unit,
               qty_on_hand: Number(m.qty_on_hand ?? 0),
+              mat_subgroup_id: m.mat_subgroup_id ?? null,
+              mat_subgroup_code: m.mat_subgroup_code ?? null,
+              mat_subgroup_name: m.mat_subgroup_name ?? null,
             }))
           )
         }
@@ -129,32 +141,33 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, projectCode, movementId, jobCode, docType])
 
-  // Subgroup (CostCode) options — unique cost_code values present in this scoped list.
-  const costCodeOptions: SelectOption[] = useMemo(() => {
-    const seen = new Map<string, string>()
+  // Subgroup options — the material subgroups (material master, e.g. "A02 — เหล็กรูปพรรณ") present in this scoped
+  // list, labelled like the PO/PR picker's "กลุ่มย่อย (Subgroup)".
+  const subgroupOptions: SubgroupOption[] = useMemo(() => {
+    const seen = new Map<number, SubgroupOption>()
     materials.forEach((m) => {
-      if (m.cost_code && !seen.has(m.cost_code)) seen.set(m.cost_code, m.cost_name)
+      if (m.mat_subgroup_id == null || seen.has(m.mat_subgroup_id)) return
+      const code = m.mat_subgroup_code ?? ''
+      const name = m.mat_subgroup_name ?? ''
+      seen.set(m.mat_subgroup_id, { value: m.mat_subgroup_id, label: code ? `${code} — ${name}` : name })
     })
-    return Array.from(seen.entries()).map(([code, name]) => ({
-      value: code,
-      label: name ? `${formatCostCodeDisplay(code)} — ${name}` : formatCostCodeDisplay(code),
-    }))
+    return Array.from(seen.values()).sort((a, b) => a.label.localeCompare(b.label, 'th'))
   }, [materials])
 
-  // MatName options, narrowed by the selected Subgroup/CostCode if any.
+  // MatName options, narrowed by the selected Subgroup if any.
   const matNameOptions: SelectOption[] = useMemo(() => {
-    const scoped = selectedCostCode ? materials.filter((m) => m.cost_code === selectedCostCode) : materials
+    const scoped = selectedSubgroup != null ? materials.filter((m) => m.mat_subgroup_id === selectedSubgroup) : materials
     const seen = new Set<string>()
     scoped.forEach((m) => {
       if (m.mat_name) seen.add(m.mat_name)
     })
     return Array.from(seen).map((name) => ({ value: name, label: name }))
-  }, [materials, selectedCostCode])
+  }, [materials, selectedSubgroup])
 
   const filteredMaterials = useMemo(() => {
     const q = search.trim().toLowerCase()
     return materials.filter((m) => {
-      if (selectedCostCode && m.cost_code !== selectedCostCode) return false
+      if (selectedSubgroup != null && m.mat_subgroup_id !== selectedSubgroup) return false
       if (selectedMatName && m.mat_name !== selectedMatName) return false
       if (q) {
         const haystack = `${m.mat_code} ${m.mat_name} ${m.spec_name ?? ''} ${m.cost_code}`.toLowerCase()
@@ -162,7 +175,7 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
       }
       return true
     })
-  }, [materials, selectedCostCode, selectedMatName, search])
+  }, [materials, selectedSubgroup, selectedMatName, search])
 
   const handleRowClick = (record: ICMovementMaterialOption) => {
     onSelect(record)
@@ -212,13 +225,13 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
             allowClear
             showSearch
             style={{ width: '100%' }}
-            options={costCodeOptions}
-            value={selectedCostCode}
+            options={subgroupOptions}
+            value={selectedSubgroup}
             filterOption={(input, option) =>
               String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
             }
             onChange={(val) => {
-              setSelectedCostCode(val ?? undefined)
+              setSelectedSubgroup(val ?? undefined)
               setSelectedMatName(undefined)
             }}
           />

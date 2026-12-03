@@ -85,6 +85,9 @@ interface Props {
   // Called with the contract money paid through all SAVED bills (ex VAT / WHT) and the WO contract value (on load and after every save).
   // retentionAmount = the WO's total retention (เงินประกัน, contract value × retention %), held back and not payable yet.
   onBillsPaidChange?: (paid: number, contractAmount: number, retentionAmount: number) => void
+  // AP lock (document paid in full): bills cannot be added / changed; overrideReason = a Finance Manager's reason that unlocks it.
+  locked?: boolean
+  overrideReason?: string
 }
 
 /**
@@ -92,7 +95,7 @@ interface Props {
  * (FinancePaymentDetailPage). Tab 1 ข้อมูลเอกสาร (Contract table / ประเภทวางบิล via two buttons) + tab 2 แนบไฟล์ PDF/JPEG. One record per WO: it is looked up
  * by WO (GET /wo-contractor-log/by-wo/:woId) and created on the first save.
  */
-const WOContractorLogPanel: React.FC<Props> = ({ woId: woIdProp, poId, pcId, onBillsPaidChange }) => {
+const WOContractorLogPanel: React.FC<Props> = ({ woId: woIdProp, poId, pcId, onBillsPaidChange, locked, overrideReason }) => {
   const isPO = !!poId
   const isPC = !!pcId
   // The id of the document this panel belongs to (WO, PO or petty cash); the API paths below differ only by the by-/summary prefix.
@@ -115,6 +118,8 @@ const WOContractorLogPanel: React.FC<Props> = ({ woId: woIdProp, poId, pcId, onB
   // WO-derived values tab 2 needs (supplier for PAY TO, credit term from supplier.payment_terms).
   // Contract value after the advance is taken out: the base of every installment %.
   const [paymentBase, setPaymentBase] = useState<number | null>(null)
+  const [billsPaidTotal, setBillsPaidTotal] = useState(0)
+  const [icDocs, setIcDocs] = useState<{ invoice_no: string; invoice_date: string | null; is_temp_delivery: boolean; amount?: number | null }[]>([])
   // The contract's advance (amount) and how much of it earlier saved bills already deducted: the bill form deducts the rest.
   const [advanceInfo, setAdvanceInfo] = useState<{ total: number; deducted: number }>({ total: 0, deducted: 0 })
   const [billDefaults, setBillDefaults] = useState<{ adv: number | null; ret: number | null }>({ adv: null, ret: null })
@@ -222,6 +227,8 @@ const WOContractorLogPanel: React.FC<Props> = ({ woId: woIdProp, poId, pcId, onB
       // The paid-vs-contract comparison outside this panel uses the full contract value, not the post-advance base.
       onBillsPaidChange?.(Number(d.bills_paid_total ?? 0), Number(d.contract_total ?? d.contract?.amount ?? 0), Number(d.retention?.amount ?? 0))
       setPaymentBase(Number(d.payment_base ?? d.contract?.amount ?? 0))
+      setBillsPaidTotal(Number(d.bills_paid_total ?? 0))
+      setIcDocs(Array.isArray(d.receive_documents) ? d.receive_documents : [])
       setAdvanceInfo({ total: Number(d.advance?.amount ?? 0), deducted: Number(d.advance?.accumulate ?? 0) })
       // Credit term comes from the supplier even before the log record exists; keep a value already loaded from the record.
       setWoCtx((prev) => ({ ...prev, credit: prev.credit ?? d.credit_term_days ?? null }))
@@ -373,10 +380,15 @@ const WOContractorLogPanel: React.FC<Props> = ({ woId: woIdProp, poId, pcId, onB
         // The bill's % -> amount always uses this work order's own contract value (not the editable Contract row).
         contractAmount={woCtx.contractAmount || (terms.find((t) => t.item_type === 'CONTRACT')?.amount ?? 0)}
         paymentBase={paymentBase ?? undefined}
+        icDocs={isPO ? icDocs : undefined}
+        // PO: what is still payable now = value received so far (summary) less what the saved bills already paid.
+        payableNow={isPO && paymentBase != null ? Math.max(Math.round((paymentBase - billsPaidTotal) * 100) / 100, 0) : undefined}
         advanceTotal={advanceInfo.total}
         advanceDeducted={advanceInfo.deducted}
         defaultAdvPct={billDefaults.adv}
         defaultRetentionPct={billDefaults.ret}
+        locked={locked}
+        overrideReason={overrideReason}
       />
     </div>
   )

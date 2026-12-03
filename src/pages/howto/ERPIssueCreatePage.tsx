@@ -149,7 +149,7 @@ const ERPIssueCreatePage: React.FC = () => {
         title="แจ้งปัญหาการใช้งาน ERP"
         breadcrumbs={[
           { title: 'How To use' },
-          { title: 'ใบแจ้งปัญหาการใช้งาน ERP', href: '/howto/issues' },
+          { title: 'แจ้งปัญหาการใช้งาน ERP', href: '/howto/issues' },
           { title: 'แจ้งปัญหาใหม่' },
         ]}
       />

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Modal, Form, Input, InputNumber, Select, Switch, DatePicker, AutoComplete, Button, Row, Col, Space, Tooltip, Spin, message,
+  Checkbox,
 } from 'antd'
 import { SearchOutlined, CloseOutlined } from '@ant-design/icons'
 import axios from 'axios'
@@ -12,7 +13,7 @@ import CostCodeSelectionModal, { type CostCodeItem } from '@/components/common/C
 import { formatItemLabel } from '@/utils/itemLabel'
 import { isOhOrderType, OH_JOB_CODE } from '@/constants/orderTypes'
 import type { Material } from '@/types'
-import type { PettyCashLineForm, PettyCashLineOptions } from '@/types/pettyCash'
+import { PC_STOCK_MODE_LABEL, type PettyCashLineForm, type PettyCashLineOptions, type PettyCashStockMode } from '@/types/pettyCash'
 import { formatCostCodeDisplay } from '@/utils/costCode'
 import LineSearchPicker, { type LinePickerOption } from './LineSearchPicker'
 
@@ -52,6 +53,23 @@ const toDayjs = (s?: string | null): Dayjs | null => (s ? dayjs(s) : null)
 const fromDayjs = (d?: Dayjs | null): string => (d ? d.format('YYYY-MM-DD') : '')
 
 interface SupplierRow { id: number; supplier_name: string; tax_id?: string | null; address?: string | null }
+
+/** ตัดเบิก / เข้าคลัง as two checkboxes, exactly one of which can be ticked (unticking leaves nothing chosen). */
+const StockModeChoice: React.FC<{ value?: PettyCashStockMode | null; onChange?: (v: PettyCashStockMode | null) => void; disabled?: boolean }> = ({
+  value, onChange, disabled,
+}) => (
+  <Space size={24}>
+    {(['ISSUE', 'STOCK_IN'] as PettyCashStockMode[]).map((m) => (
+      <Checkbox key={m} checked={value === m} disabled={disabled} onChange={(e) => onChange?.(e.target.checked ? m : null)}>
+        {PC_STOCK_MODE_LABEL[m]}
+      </Checkbox>
+    ))}
+  </Space>
+)
+const STOCK_MODE_HELP: Record<PettyCashStockMode, string> = {
+  ISSUE: 'ไม่เข้าคลัง ค่าใช้จ่ายลง Budget ของโครงการ',
+  STOCK_IN: 'รับเข้าคลังของโครงการที่เลือกในแท็บรายละเอียดเอกสารเมื่ออนุมัติ (ค่าใช้จ่ายยังลง Budget) ต้องระบุ MatCode',
+}
 
 // Same source as POCreatePage: GET /master/suppliers once, no params (the endpoint returns active rows only).
 // Cached at module level so reopening the modal (or another line) does not refetch.
@@ -146,6 +164,7 @@ const PettyCashLineModal: React.FC<Props> = ({
       wht_base_amount: l?.amount ?? null,
       wht_income_type_id: l?.wht_income_type_id ?? undefined,
       wht_pay_date: toDayjs(l?.wht_pay_date),
+      stock_mode: l?.stock_mode ?? null,
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, open])
@@ -198,6 +217,7 @@ const PettyCashLineModal: React.FC<Props> = ({
   }, [open, accessToken])
 
   const matCode: string = Form.useWatch('mat_code', { form, preserve: true }) ?? ''
+  const stockMode: PettyCashStockMode | null = Form.useWatch('stock_mode', { form, preserve: true }) ?? null
   const costCode: string = Form.useWatch('cost_code', { form, preserve: true }) ?? ''
   const costGroupName: string = Form.useWatch('cost_group_name', { form, preserve: true }) ?? ''
   const costSubgroupName: string = Form.useWatch('cost_subgroup_name', { form, preserve: true }) ?? ''
@@ -503,6 +523,7 @@ const PettyCashLineModal: React.FC<Props> = ({
       line_net: round2(amt + lineVat - lineWht),
       vat_manual: hasInv && vatManual != null,
       wht_manual: hasW && whtManual != null,
+      stock_mode: (v.stock_mode as PettyCashStockMode | null) ?? null,
     }
     onOk(line)
   }
@@ -578,6 +599,25 @@ const PettyCashLineModal: React.FC<Props> = ({
         {/* Row gutter uses -8px side margins; this padding keeps them inside the scroll box
             (that overflow was what produced the horizontal scrollbar). */}
         <div style={{ paddingInline: 8, boxSizing: 'border-box', minWidth: 0 }}>
+        {/* ตัดเบิก / เข้าคลัง — exactly one is required; เข้าคลัง also needs a MatCode (stock is kept per material). */}
+        <Form.Item
+          name="stock_mode"
+          label="ประเภทรายการ"
+          required
+          dependencies={['mat_code']}
+          extra={stockMode ? STOCK_MODE_HELP[stockMode as PettyCashStockMode] : undefined}
+          rules={[
+            ({ getFieldValue }) => ({
+              validator: (_, v) => {
+                if (v !== 'ISSUE' && v !== 'STOCK_IN') return Promise.reject(new Error('กรุณาเลือกตัดเบิกหรือเข้าคลัง'))
+                if (v === 'STOCK_IN' && !getFieldValue('mat_code')) return Promise.reject(new Error('เข้าคลังต้องระบุรหัสวัสดุ (MatCode)'))
+                return Promise.resolve()
+              },
+            }),
+          ]}
+        >
+          <StockModeChoice disabled={isView} />
+        </Form.Item>
         {/* Section 1 */}
         <Row gutter={16}>
           <Col xs={24} lg={6} style={{ minWidth: 0 }}>

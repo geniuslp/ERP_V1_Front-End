@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Card, Table, Input, Select, Button, Space, Tabs, Tag, Tooltip, message } from 'antd'
-import { SearchOutlined, ReloadOutlined, DollarOutlined, FileTextOutlined } from '@ant-design/icons'
+import { SearchOutlined, ReloadOutlined, DollarOutlined } from '@ant-design/icons'
 import { useNavigate } from 'react-router-dom'
 import type { ColumnsType } from 'antd/es/table'
 import { Resizable, type ResizeCallbackData } from 'react-resizable'
@@ -200,14 +200,6 @@ const FinancePaymentsPage: React.FC = () => {
         >
           {v}
         </a>
-        {r.doc_type === 'PC' && (
-          <Tooltip title="เปิดเอกสารเงินสดย่อย">
-            <FileTextOutlined
-              style={{ marginLeft: 8, color: '#64748b', cursor: 'pointer' }}
-              onClick={() => navigate(`/petty-cash/${r.id}`)}
-            />
-          </Tooltip>
-        )}
       </>
       ),
     },
@@ -296,7 +288,8 @@ const FinancePaymentsPage: React.FC = () => {
       width: paidColWidth,
       onHeaderCell: () => ({ width: paidColWidth, onResize: handleResize(setPaidColWidth) }),
       align: 'right',
-      render: (v: number) => <span style={{ whiteSpace: 'nowrap' }}>{thb(v)} บาท</span>,
+      // paid = payment_log + what the saved AP bills paid
+      render: (v: number, r) => <span style={{ whiteSpace: 'nowrap' }}>{thb(Number(v ?? 0) + Number(r.bills_paid ?? 0))} บาท</span>,
     },
     {
       title: 'คงเหลือต้องจ่าย',

@@ -124,6 +124,7 @@ const MemoListPage: React.FC = () => {
   const canManage = (m: Memo) => isAdmin || (authUser != null && String((m as any).requestedById ?? '') === String(authUser.id))
   const [data, setData] = useState<Memo[]>([])
   const [loading, setLoading] = useState(false)
+  const [canFlag, setCanFlag] = useState(false) // from GET /memo → can_flag (Supply Chain / admin)
   const [flaggedOnly, setFlaggedOnly] = useState(false) // header flag icon toggles: red = only flagged memos
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<MemoStatus | undefined>(undefined)
@@ -192,6 +193,7 @@ const MemoListPage: React.FC = () => {
         : res.data?.data?.data ?? res.data?.data ?? []
       const list = Array.isArray(raw) ? raw : []
       setData(list.map(mapMemo))
+      setCanFlag(!!res.data?.can_flag)
     } catch (err: any) {
       message.error(
         err?.response?.data?.message ||
@@ -446,7 +448,7 @@ const MemoListPage: React.FC = () => {
         </Tooltip>
       ),
     },
-  ]
+  ].filter((c) => canFlag || c.key !== 'flag') // red flag column: Supply Chain + admin only (server decides via can_flag)
 
   return (
     <div>
@@ -508,7 +510,7 @@ const MemoListPage: React.FC = () => {
           loading={loading}
           columns={columns}
           components={{ header: { cell: ResizableTitle } }}
-          dataSource={flaggedOnly ? data.filter((m) => (m as any).isFlagged) : data}
+          dataSource={canFlag && flaggedOnly ? data.filter((m) => (m as any).isFlagged) : data}
           size="small"
           scroll={{ x: 1700 }}
           rowClassName={(record) => getRowClassName(record)}

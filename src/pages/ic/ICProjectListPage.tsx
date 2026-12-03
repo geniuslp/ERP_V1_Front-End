@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react'
-import { Card, Table, Space, Select, Empty, Modal, message } from 'antd'
+import { Card, Table, Space, Select, Empty, Modal, Input, message } from 'antd'
 import { InboxOutlined, SwapOutlined } from '@ant-design/icons'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import axios from 'axios'
 import PageHeader from '@/components/common/PageHeader'
 import OptionCard from '@/components/common/OptionCard'
 import { useAppSelector } from '@/store'
-import { icService } from '@/services/icService'
 import { formatApproverOption } from '@/utils/formatApproverOption'
+import { icService } from '@/services/icService'
+import { canPickICPreparer } from '@/utils/icPreparer'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL
@@ -36,6 +37,7 @@ const ICProjectListPage: React.FC = () => {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
+  const currentUser = useAppSelector((s) => s.auth.user) as any
   const authHeader = { Authorization: `Bearer ${accessToken}` }
 
   const [data, setData] = useState<ICProject[]>([])
@@ -47,8 +49,35 @@ const ICProjectListPage: React.FC = () => {
 
   const [projectOptions, setProjectOptions] = useState<{ value: string; label: string }[]>([])
   const [projectCode, setProjectCode] = useState<string | undefined>(undefined)
+  // ผู้จัดทำ is locked to the logged-in user, except for the users in canPickICPreparer (they pick from the list).
+  const canPick = canPickICPreparer(currentUser?.username)
+  const ownId: string | undefined = currentUser?.id != null ? String(currentUser.id) : undefined
+  const [pickedBy, setPickedBy] = useState<string | undefined>(undefined)
   const [userOptions, setUserOptions] = useState<{ value: string; label: string; username?: string; name?: string }[]>([])
-  const [preparedBy, setPreparedBy] = useState<string | undefined>(undefined)
+  const preparedBy: string | undefined = canPick ? pickedBy ?? ownId : ownId
+  const preparedByLabel = formatApproverOption(currentUser?.username, currentUser?.id)
+
+  // Options for the "ผู้จัดทำ" Select (only loaded for a user who may pick): GET /ic/preparers.
+  useEffect(() => {
+    if (!canPick) return
+    const load = async () => {
+      try {
+        const list = await icService.getPreparers(accessToken ?? '')
+        setUserOptions(
+          list.map((u) => ({
+            value: String(u.id),
+            label: formatApproverOption(u.username, u.id),
+            username: u.username,
+            name: u.full_name,
+          }))
+        )
+      } catch {
+        message.error('โหลดรายชื่อผู้จัดทำไม่สำเร็จ')
+      }
+    }
+    load()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canPick])
 
   // Options for the "ชื่อโครงการ" Select: all projects.
   useEffect(() => {
@@ -68,27 +97,6 @@ const ICProjectListPage: React.FC = () => {
         )
       } catch {
         message.error('โหลดรายชื่อโครงการไม่สำเร็จ')
-      }
-    }
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Options for the "ผู้จัดทำ" Select: GET /ic/preparers (backend decides who may open the IC pages).
-  useEffect(() => {
-    const load = async () => {
-      try {
-        const list = await icService.getPreparers(accessToken ?? '')
-        setUserOptions(
-          list.map((u) => ({
-            value: String(u.id),
-            label: formatApproverOption(u.username, u.id),
-            username: u.username,
-            name: u.full_name,
-          }))
-        )
-      } catch {
-        message.error('โหลดรายชื่อผู้จัดทำไม่สำเร็จ')
       }
     }
     load()
@@ -162,7 +170,7 @@ const ICProjectListPage: React.FC = () => {
     if (!projectOptions.some((o) => o.value === code)) return // unknown code: ignore silently
     setProjectCode(code)
     const pb = searchParams.get('prepared_by')
-    if (pb) setPreparedBy(pb)
+    if (pb && canPick) setPickedBy(pb)
     if (searchParams.get('open') === '1') {
       setPendingOpen(code)
       const next = new URLSearchParams(searchParams)
@@ -214,21 +222,24 @@ const ICProjectListPage: React.FC = () => {
             <div style={{ marginBottom: 4, fontWeight: 500 }}>
               <span style={{ color: '#dc2626' }}>* </span>ผู้จัดทำ
             </div>
-            <Select
-              showSearch
-              allowClear
-              placeholder="เลือกผู้จัดทำ"
-              options={userOptions}
-              value={preparedBy}
-              onChange={setPreparedBy}
-              notFoundContent={<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="ไม่พบรายชื่อผู้จัดทำ" />}
-              filterOption={(input, option) => {
-                const q = input.toLowerCase()
-                const o = option as { label?: unknown; username?: string; name?: string } | undefined
-                return [o?.label, o?.username, o?.name].some((t) => String(t ?? '').toLowerCase().includes(q))
-              }}
-              style={{ width: '100%', maxWidth: 560 }}
-            />
+            {canPick ? (
+              <Select
+                showSearch
+                placeholder="เลือกผู้จัดทำ"
+                options={userOptions}
+                value={preparedBy}
+                onChange={setPickedBy}
+                notFoundContent={<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="ไม่พบรายชื่อผู้จัดทำ" />}
+                filterOption={(input, option) => {
+                  const q = input.toLowerCase()
+                  const o = option as { label?: unknown; username?: string; name?: string } | undefined
+                  return [o?.label, o?.username, o?.name].some((t) => String(t ?? '').toLowerCase().includes(q))
+                }}
+                style={{ width: '100%', maxWidth: 560 }}
+              />
+            ) : (
+              <Input disabled value={preparedByLabel} style={{ width: '100%', maxWidth: 560 }} />
+            )}
           </div>
         </Space>
         {!projectCode ? (

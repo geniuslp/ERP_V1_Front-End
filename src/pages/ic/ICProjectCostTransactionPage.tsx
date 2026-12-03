@@ -22,6 +22,7 @@ const refTypeColor: Record<string, string> = {
   PO_RETURN: 'red',
   MOVEMENT_ISSUE: 'orange',
   MOVEMENT_TRANSFER: 'purple',
+  PETTY_CASH: 'green',
 }
 
 const refTypeLabel: Record<string, string> = {
@@ -29,6 +30,7 @@ const refTypeLabel: Record<string, string> = {
   PO_RETURN: 'คืน PO',
   MOVEMENT_ISSUE: 'ตัดเบิก',
   MOVEMENT_TRANSFER: 'โอนข้ามโครงการ',
+  PETTY_CASH: 'รับเข้า เบิกเงินสดย่อย',
 }
 
 interface ICProjectInfo {
@@ -295,6 +297,7 @@ const ICProjectCostTransactionPage: React.FC = () => {
               { value: 'PO_RETURN', label: 'คืน PO' },
               { value: 'MOVEMENT_ISSUE', label: 'ตัดเบิก' },
               { value: 'MOVEMENT_TRANSFER', label: 'โอนข้ามโครงการ' },
+              { value: 'PETTY_CASH', label: 'รับเข้า เบิกเงินสดย่อย' },
             ]}
           />
           <DatePicker.RangePicker

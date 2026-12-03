@@ -31,7 +31,9 @@ export interface FinancePaymentListItem {
   status: string
   // Document approval status shown on the finance list (filter param: status=PENDING_APPROVAL|APPROVED).
   approval_status?: ApprovalStatus
-  paid_amount: number
+  paid_amount: number // payment_log total only
+  bills_paid?: number // SAVED AP bills paid (remaining_to_pay already accounts for it)
+  retention_amount?: number
   remaining_to_pay: number
   // Distinct projects of the document: 1 for PO/WO, possibly several for petty cash (PC).
   project_count?: number

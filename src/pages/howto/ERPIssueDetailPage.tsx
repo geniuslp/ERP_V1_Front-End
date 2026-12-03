@@ -298,8 +298,8 @@ const ERPIssueDetailPage: React.FC = () => {
       <PageHeader
         title={`ใบแจ้งปัญหา ${issue.issue_no}`}
         breadcrumbs={fromAdmin
-          ? [{ title: 'Administration' }, { title: 'จัดการใบแจ้งปัญหา ERP', href: listPath }, { title: issue.issue_no }]
-          : [{ title: 'How To use' }, { title: 'ใบแจ้งปัญหาการใช้งาน ERP', href: listPath }, { title: issue.issue_no }]}
+          ? [{ title: 'Administration' }, { title: 'ใบแจ้งปัญหา ERP', href: listPath }, { title: issue.issue_no }]
+          : [{ title: 'How To use' }, { title: 'แจ้งปัญหาการใช้งาน ERP', href: listPath }, { title: issue.issue_no }]}
         extra={<Button icon={<ArrowLeftOutlined />} onClick={back}>กลับ</Button>}
       />
 

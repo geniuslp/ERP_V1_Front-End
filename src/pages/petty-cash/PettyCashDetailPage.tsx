@@ -1,7 +1,7 @@
 import FormattedNote from '@/components/common/FormattedNote'
 import React, { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Card, Descriptions, Table, Button, Space, Alert, Empty, message, Modal, Input } from 'antd'
+import { Card, Descriptions, Table, Button, Space, Alert, Empty, message, Modal, Input, Tag } from 'antd'
 import { ArrowLeftOutlined, PrinterOutlined, EditOutlined, StopOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import PageHeader from '@/components/common/PageHeader'
@@ -11,7 +11,7 @@ import { useAppSelector } from '@/store'
 import { usePermissionContext } from '@/contexts/PermissionContext'
 import { useApprovalPermission } from '@/hooks/useApprovalPermission'
 import { pettyCashService } from '@/services/pettyCashService'
-import type { PettyCashRequisition } from '@/types/pettyCash'
+import { PC_STOCK_MODE_LABEL, type PettyCashRequisition, type PettyCashStockMode } from '@/types/pettyCash'
 import PettyCashStagedAttachments from '@/components/pettyCash/PettyCashStagedAttachments'
 import { validateAttachmentFile } from '@/components/pettyCash/attachmentUtils'
 import type { PettyCashAttachment } from '@/types/pettyCash'
@@ -229,6 +229,17 @@ const PettyCashDetailPage: React.FC = () => {
     },
     { title: 'จำนวน', dataIndex: 'qty', key: 'qty', width: 90, align: 'right' as const },
     { title: 'หน่วย', dataIndex: 'unit', key: 'unit', width: 80, align: 'center' as const },
+    {
+      title: 'ประเภท',
+      dataIndex: 'stock_mode',
+      key: 'stock_mode',
+      width: 90,
+      align: 'center' as const,
+      render: (v?: PettyCashStockMode) => {
+        const m: PettyCashStockMode = v ?? 'ISSUE'
+        return <Tag color={m === 'STOCK_IN' ? 'green' : 'default'} style={{ margin: 0 }}>{PC_STOCK_MODE_LABEL[m]}</Tag>
+      },
+    },
     { title: 'ราคา/หน่วย', dataIndex: 'unit_price', key: 'unit_price', width: 110, align: 'right' as const, render: (v: number) => fmt(v) },
     { title: 'มูลค่าสุทธิ/แถว', dataIndex: 'line_net', key: 'line_net', width: 120, align: 'right' as const, render: (v: number) => fmt(v) },
     {

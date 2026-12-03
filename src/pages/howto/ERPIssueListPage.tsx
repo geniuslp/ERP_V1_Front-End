@@ -122,10 +122,10 @@ const ERPIssueListPage: React.FC<Props> = ({ admin = false }) => {
   return (
     <div>
       <PageHeader
-        title={admin ? 'จัดการใบแจ้งปัญหา ERP' : 'ใบแจ้งปัญหาการใช้งาน ERP'}
+        title={admin ? 'ใบแจ้งปัญหา ERP' : 'แจ้งปัญหาการใช้งาน ERP'}
         breadcrumbs={admin
-          ? [{ title: 'Administration' }, { title: 'จัดการใบแจ้งปัญหา ERP' }]
-          : [{ title: 'How To use' }, { title: 'ใบแจ้งปัญหาการใช้งาน ERP' }]}
+          ? [{ title: 'Administration' }, { title: 'ใบแจ้งปัญหา ERP' }]
+          : [{ title: 'How To use' }, { title: 'แจ้งปัญหาการใช้งาน ERP' }]}
         extra={!admin && (
           <PermissionButton
             menuCode={MENU_CODE}

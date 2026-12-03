@@ -22,6 +22,7 @@ import PageHeader from '@/components/common/PageHeader'
 import { useAppSelector } from '@/store'
 import ICMovementAddLineModal, { type PendingMovementLine } from '@/pages/ic/components/ICMovementAddLineModal'
 import { formatCostCodeDisplay } from '@/utils/costCode'
+import { canPickICPreparer } from '@/utils/icPreparer'
 import PermissionButton from '@/components/common/PermissionButton'
 import ICMovementPrint, { buildMovementPrintData, type ICMovementPrintData } from '@/pages/ic/components/ICMovementPrint'
 import { runBrowserPrint } from '@/pages/ic/components/ICPrintLayout'
@@ -272,7 +273,9 @@ const ICProjectMovementPage: React.FC = () => {
   // ผู้ขอเบิก is locked to the logged-in user on a new document (an existing one keeps its saved requester).
   useEffect(() => {
     if (!docId && currentUser?.id) {
-      form.setFieldsValue({ requested_by: Number(currentUser.id) })
+      // A user who may pick the preparer starts from the one chosen on the project page (?prepared_by=).
+      const picked = canPickICPreparer(currentUser.username) && preparedBy ? Number(preparedBy) : NaN
+      form.setFieldsValue({ requested_by: Number.isFinite(picked) ? picked : Number(currentUser.id) })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser])
@@ -694,7 +697,7 @@ const ICProjectMovementPage: React.FC = () => {
               rules={[{ required: true, message: 'กรุณาระบุผู้ขอเบิก / ผู้ทำรายการ' }]}
             >
               <Select
-                disabled
+                disabled={!canPickICPreparer(currentUser?.username)}
                 placeholder="- เลือกรายการ -"
                 loading={usersLoading}
                 showSearch

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { storageKey } from '@/config/env'
 import { Card, Table, Button, Modal, Form, Input, Select, Space, Tag, Avatar, message } from 'antd'
-import { PlusOutlined, EditOutlined, DeleteOutlined, UserOutlined, KeyOutlined } from '@ant-design/icons'
+import { PlusOutlined, EditOutlined, DeleteOutlined, UserOutlined, KeyOutlined, SearchOutlined } from '@ant-design/icons'
 import PageHeader from '@/components/common/PageHeader'
 import ConfirmDeleteButton from '@/components/common/ConfirmDeleteButton'
 import DepartmentSelect from '@/components/common/DepartmentSelect'
@@ -28,6 +28,7 @@ const UsersPage: React.FC = () => {
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   const [data, setData] = useState<UserRecord[]>([])
   const [loading, setLoading] = useState(false)
+  const [keyword, setKeyword] = useState('')
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<UserRecord | null>(null)
   const [form] = Form.useForm()
@@ -459,6 +460,19 @@ const UsersPage: React.FC = () => {
     )},
   ]
 
+  // Search box: matches any of the listed fields (case-insensitive, every word must match somewhere).
+  const filteredData = React.useMemo(() => {
+    const words = keyword.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    if (words.length === 0) return data
+    return data.filter((u) => {
+      const hay = [
+        u.username, u.fullName, u.fullNameTh, u.employeeCode, u.email, u.department,
+        ...(u.roles ?? []).map((r) => `${r.role_code} ${r.role_name}`),
+      ].join(' ').toLowerCase()
+      return words.every((w) => hay.includes(w))
+    })
+  }, [data, keyword])
+
   return (
     <div>
       <PageHeader title="จัดการผู้ใช้" subtitle="เพิ่ม ลบ แก้ไขข้อมูลผู้ใช้งาน"
@@ -466,7 +480,15 @@ const UsersPage: React.FC = () => {
         extra={<Button type="primary" icon={<PlusOutlined />} onClick={openCreate}>เพิ่มผู้ใช้</Button>}
       />
       <Card style={{ borderRadius: 12, border: 'none', boxShadow: '0 2px 12px rgba(15,45,94,0.08)' }}>
-        <ResponsiveTable dataSource={data} columns={columns} loading={loading} size="small" pagination={{ pageSize: 10 }} />
+        <Input
+          allowClear
+          prefix={<SearchOutlined />}
+          placeholder="ค้นหา ชื่อผู้ใช้ / ชื่อ-นามสกุล / รหัสพนักงาน / อีเมล / แผนก / สิทธิ์"
+          value={keyword}
+          onChange={(e) => setKeyword(e.target.value)}
+          style={{ maxWidth: 480, marginBottom: 12 }}
+        />
+        <ResponsiveTable dataSource={filteredData} columns={columns} loading={loading} size="small" pagination={{ pageSize: 10, showTotal: (t) => `ทั้งหมด ${t} คน` }} />
       </Card>
       <Modal title={editing ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'} open={open} onOk={handleOk} onCancel={() => setOpen(false)} okText="บันทึก" cancelText="ยกเลิก" destroyOnClose>
         <Form autoComplete="off" form={form} layout="vertical" style={{ marginTop: 16 }}>

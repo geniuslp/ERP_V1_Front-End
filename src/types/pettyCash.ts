@@ -45,6 +45,7 @@ export interface PettyCashLine {
   wht_pay_date?: string | null
   invoice_no?: string | null // plain (non-tax) invoice
   invoice_date?: string | null
+  stock_mode?: PettyCashStockMode // older backends omit it (= ISSUE)
   // read-only response extras
   mat_name_th?: string | null
   cost_code?: string | null
@@ -128,6 +129,10 @@ export interface PettyCashRequisition {
   attachments?: PettyCashAttachment[]
 }
 
+/** ตัดเบิก = cost to the project budget only; เข้าคลัง = cost to the budget + received into stock when APPROVED. */
+export type PettyCashStockMode = 'ISSUE' | 'STOCK_IN'
+export const PC_STOCK_MODE_LABEL: Record<PettyCashStockMode, string> = { ISSUE: 'ตัดเบิก', STOCK_IN: 'เข้าคลัง' }
+
 // Exactly the line keys the backend accepts (no unit_price / discount / wht_rate).
 export interface CreatePettyCashLineItem {
   project_code?: string
@@ -152,6 +157,7 @@ export interface CreatePettyCashLineItem {
   wht_pay_date: string // YYYY-MM-DD or ''
   invoice_no: string | null
   invoice_date: string | null // YYYY-MM-DD or null
+  stock_mode: PettyCashStockMode
   vat_override?: number | null // manual VAT amount; null/omitted = automatic
   wht_override?: number | null // manual withholding amount; null/omitted = automatic
 }
@@ -197,6 +203,8 @@ export interface PettyCashLineForm {
   wht_pay_date: string
   invoice_no: string
   invoice_date: string // YYYY-MM-DD or ''
+  /** null = not chosen yet (a new line must pick one). */
+  stock_mode: PettyCashStockMode | null
   line_vat: number
   line_wht: number
   line_net: number

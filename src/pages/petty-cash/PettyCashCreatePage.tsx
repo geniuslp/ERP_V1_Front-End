@@ -234,6 +234,7 @@ const PettyCashCreatePage: React.FC = () => {
           wht_pay_date: l.wht_pay_date ? String(l.wht_pay_date).slice(0, 10) : '',
           invoice_no: l.invoice_no ?? '',
           invoice_date: l.invoice_date ? String(l.invoice_date).slice(0, 10) : '',
+          stock_mode: l.stock_mode ?? 'ISSUE', // saved lines from before the choice existed are ตัดเบิก
           line_vat: l.line_vat ?? 0,
           line_wht: l.line_wht ?? 0,
           line_net: l.line_net ?? amount,
@@ -303,6 +304,7 @@ const PettyCashCreatePage: React.FC = () => {
     wht_pay_date: r.wht_pay_date,
     invoice_no: r.invoice_no?.trim() ? r.invoice_no.trim() : null,
     invoice_date: r.invoice_date || null,
+    stock_mode: r.stock_mode ?? 'ISSUE',
     vat_override: r.has_tax_invoice && r.vat_manual ? r.line_vat : null,
     wht_override: r.has_wht && r.wht_manual ? r.line_wht : null,
   }))
@@ -670,7 +672,7 @@ const PettyCashCreatePage: React.FC = () => {
       has_tax_invoice: false, tax_invoice_no: '', tax_invoice_date: '',
       has_wht: false, wht_base_amount: null, tax_form_code: '', wht_income_type_id: null,
       wht_income_label: '', wht_rate: null, wht_pay_date: '',
-      invoice_no: '', invoice_date: '',
+      invoice_no: '', invoice_date: '', stock_mode: null,
       line_vat: 0, line_wht: 0, line_net: 0,
     }])
   }

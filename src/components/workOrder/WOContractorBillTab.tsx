@@ -81,6 +81,7 @@ interface BillListItem {
   ap_voucher_no: string | null
   net_amount: number
   status: BillStatus
+  paid_at?: string | null
 }
 
 interface WoInstallment {
@@ -104,12 +105,21 @@ interface Props {
   contractAmount: number
   // Contract value minus the advance: the base of "เงินงวดนี้" %. Falls back to contractAmount until the summary loads.
   paymentBase?: number
+  // PO only: the amount still payable now (received value less paid); a new bill starts with "เงินงวดนี้" = this.
+  payableNow?: number
+  // PO only: documents received in IC that no saved bill carries yet (tax invoice, else temporary delivery note); a new
+  // bill starts with one invoice row per document.
+  icDocs?: { invoice_no: string; invoice_date: string | null; is_temp_delivery: boolean; amount?: number | null }[]
   // The contract's advance and what earlier SAVED bills already deducted: a progress bill deducts the rest automatically.
   advanceTotal?: number
   advanceDeducted?: number
   // Tab 1 table values, used only as defaults for a new bill.
   defaultAdvPct?: number | null
   defaultRetentionPct?: number | null
+  // AP lock: the document is paid in full, so bills cannot be added or changed. A Finance Manager who gave a reason
+  // unlocks it; the reason is then sent with every save (override_reason).
+  locked?: boolean
+  overrideReason?: string
 }
 
 interface InvoiceHistoryRow {
@@ -184,7 +194,7 @@ interface BillForm {
 }
 
 const WOContractorBillTab: React.FC<Props> = ({
-  logId, onEnsureLog, onBillSaved, woId, kind, supplierName, creditTermDays, contractAmount, advanceTotal, advanceDeducted, defaultAdvPct,
+  logId, onEnsureLog, onBillSaved, woId, kind, supplierName, creditTermDays, contractAmount, payableNow, icDocs, advanceTotal, advanceDeducted, defaultAdvPct, locked, overrideReason,
 }) => {
   // No woId = this tab belongs to a PO (WOContractorLogPanel passes woId only for a work order).
   const isPC = kind === 'PC'
@@ -220,8 +230,8 @@ const WOContractorBillTab: React.FC<Props> = ({
     credit_term_days: creditTermDays ?? null,
     description: '',
     progress_installment_no: null,
-    progress_amount: 0,
-    progress_pct: 0,
+    progress_amount: payableNow ?? 0,
+    progress_pct: payableNow && contractAmount > 0 ? round2((payableNow / contractAmount) * 100) : 0,
     progress_note: '',
     adv_pct: defaultAdvPct ?? 0,
     adv_deduct_amount: null,
@@ -232,7 +242,7 @@ const WOContractorBillTab: React.FC<Props> = ({
     wht_type: WHT_TYPE_OPTIONS[0].value,
     wht_pct: WHT_TYPE_OPTIONS[0].rate,
     other_amount: 0,
-  }), [supplierName, creditTermDays, defaultAdvPct, noVat])
+  }), [supplierName, creditTermDays, defaultAdvPct, noVat, payableNow, contractAmount])
 
   const [bills, setBills] = useState<BillListItem[]>([])
   const [billId, setBillId] = useState<number | null>(null)
@@ -325,6 +335,25 @@ const WOContractorBillTab: React.FC<Props> = ({
     )
   }, [detail, isPC, noVat])
 
+  // PO: pull the IC receive documents in as invoice rows while a NEW bill has none of its own. Rows that were pulled in and
+  // not touched are replaced when the list changes (e.g. after a save the billed documents drop out).
+  const autoInvoices = useRef<{ key: number; no: string; date: string | null }[]>([])
+  const icDocsSig = JSON.stringify(icDocs ?? [])
+  useEffect(() => {
+    if (!isPO || billId !== null) return
+    const untouched = invoices.every((r) => autoInvoices.current.some((a) => a.key === r.key && a.no === r.invoice_no && a.date === r.invoice_date))
+    if (!untouched) return
+    const rows = (icDocs ?? []).map((d) => ({
+      key: ++keySeq.current, invoice_no: d.invoice_no, invoice_date: d.invoice_date,
+      delivery_date: null, bill_date: null, pay_date: null,
+      // the value of what that IC document brought in (fixed once known; a hand-typed value replaces it)
+      amount: (d.amount ?? null) as number | null, manual: d.amount != null,
+    }))
+    autoInvoices.current = rows.map((r) => ({ key: r.key, no: r.invoice_no, date: r.invoice_date }))
+    setInvoices(rows)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isPO, billId, icDocsSig, invoices.length === 0])
+
   const startNew = () => {
     setTried(false)
     setBillId(null)
@@ -395,7 +424,8 @@ const WOContractorBillTab: React.FC<Props> = ({
   const calc = useMemo(() => {
     const adv = f.bill_type === 'ADV' ? round2(contractAmount * f.adv_pct / 100) : 0
     // An Advance bill has no installment (เงินงวดนี้): whatever sits in those fields is ignored, so it never reaches Contract.
-    const progress = f.bill_type === 'ADV' ? 0 : f.progress_amount
+    // Petty cash: "1. เงินงวดนี้" is always 100% of the whole amount.
+    const progress = isPC ? round2(contractAmount) : f.bill_type === 'ADV' ? 0 : f.progress_amount
     const base = adv + progress
     // Only a progress bill deducts the advance, automatically: what is still to be deducted, at most this installment.
     const advDeduct = f.adv_deduct_amount != null
@@ -418,7 +448,7 @@ const WOContractorBillTab: React.FC<Props> = ({
     const wht = 0 // หัก ณ ที่จ่าย row removed from the form (the 0 line is still sent so the API contract is unchanged)
     const net = round2(subtotal - retention - wht - f.other_amount)
     return { adv, progress, advDeduct, beforeVat: round2(afterDeduct), vat, subtotal, retention, retentionPct, wht, net }
-  }, [f, contractAmount, installmentCount, noVat, advanceRemaining])
+  }, [f, contractAmount, installmentCount, noVat, advanceRemaining, isPC])
 
   const invoiceTotal = useMemo(() => round2(invoices.reduce((s, r) => s + (r.amount ?? 0), 0)), [invoices])
   // "มูลค่า/INV ที่เบิก" follows the summary amount BEFORE VAT while there is a single invoice nobody typed an amount into.
@@ -552,9 +582,9 @@ const WOContractorBillTab: React.FC<Props> = ({
         </div>
       ),
       pct: pctInput(
-        f.progress_pct,
+        isPC ? 100 : f.progress_pct,
         (v) => patch({ progress_pct: v, progress_amount: round2((installmentBase * v) / 100) }),
-        isAdv,
+        isAdv || isPC,
       ),
       amount: (
         <InputNumber<number>
@@ -564,8 +594,8 @@ const WOContractorBillTab: React.FC<Props> = ({
           formatter={moneyFormatter}
           parser={moneyParser}
           controls={false}
-          disabled={isAdv}
-          value={isAdv ? 0 : f.progress_amount}
+          disabled={isAdv || isPC}
+          value={isPC ? round2(contractAmount) : isAdv ? 0 : f.progress_amount}
           onChange={(v) => patch({ progress_amount: v ?? 0, progress_pct: pctOfContract(v ?? 0) })}
         />
       ),
@@ -675,16 +705,17 @@ const WOContractorBillTab: React.FC<Props> = ({
     installment_no: f.installment_no,
     ap_voucher_no: f.ap_voucher_no.trim() || null,
     pay_to: f.pay_to.trim() || null,
-    credit_term_days: f.credit_term_days,
+    credit_term_days: isPC ? 0 : f.credit_term_days,
     description: f.description.trim() || null,
     progress_installment_no: f.progress_installment_no,
     progress_note: f.progress_note.trim() || null,
     wht_type: f.wht_type,
     retention_mode: f.retention_mode,
     status,
+    ...(overrideReason ? { override_reason: overrideReason } : {}),
     lines: [
       { line_code: 'ADV', percent: f.adv_pct, amount: calc.adv },
-      { line_code: 'PROGRESS', percent: isAdv ? 0 : f.progress_pct, amount: calc.progress },
+      { line_code: 'PROGRESS', percent: isPC ? 100 : isAdv ? 0 : f.progress_pct, amount: calc.progress },
       { line_code: 'ADV_DEDUCT', percent: contractAmount > 0 ? round2((calc.advDeduct / contractAmount) * 100) : 0, amount: calc.advDeduct },
       { line_code: 'VAT', percent: f.vat_pct, amount: calc.vat },
       { line_code: 'RETENTION', percent: calc.retentionPct, amount: calc.retention },
@@ -706,16 +737,18 @@ const WOContractorBillTab: React.FC<Props> = ({
     if (status === 'SAVED') {
       const problems: string[] = []
       if (!f.ap_voucher_no.trim()) problems.push('Voucher Number')
-      if (invoices.length === 0) {
+      if (isPC) {
+        // petty cash has no invoice table: nothing to check
+      } else if (invoices.length === 0) {
         problems.push('ใบกำกับภาษี / INVOICE NO. (อย่างน้อย 1 รายการ)')
       } else {
         const cols: [string, (r: InvoiceRow) => boolean][] = [
           ['ใบกำกับภาษี / INVOICE NO.', (r) => !r.invoice_no.trim()],
           ['INVOICE DATE', (r) => !r.invoice_date],
           ['มูลค่า/INV ที่เบิก', (r) => !(r.amount && r.amount > 0)],
-          ['วันที่ส่งมอบงาน', (r) => !r.delivery_date],
-          ['วันที่วางบิล', (r) => !r.bill_date],
-          ['วันที่จ่าย', (r) => !r.pay_date],
+          ['วันที่ส่งมอบงาน', (r) => !isPO && !r.delivery_date],
+          ['วันที่วางบิล', (r) => !isPO && !r.bill_date],
+          ['วันที่จ่าย', (r) => !isPO && !r.pay_date],
         ]
         cols.forEach(([label, isEmpty]) => { if (invoices.some(isEmpty)) problems.push(label) })
       }
@@ -765,8 +798,33 @@ const WOContractorBillTab: React.FC<Props> = ({
 
   return (
     <div>
+      {isPC && (
+        <div style={subCardStyle}>
+          <div style={{ fontWeight: 600, marginBottom: 8 }}>สรุปการจ่ายเงินสดย่อย</div>
+          <Table<BillListItem>
+            rowKey="id"
+            size="small"
+            pagination={false}
+            dataSource={bills.filter((b) => b.status === 'SAVED')}
+            locale={{ emptyText: 'ยังไม่มีการจ่าย' }}
+            columns={[
+              { title: 'ลำดับ', width: 80, align: 'center' as const, render: (_: unknown, __: BillListItem, i: number) => i + 1 },
+              { title: 'Voucher Number', dataIndex: 'ap_voucher_no', render: (v: string | null) => v || '—' },
+              { title: 'วันที่จ่าย', dataIndex: 'paid_at', width: 140, render: (v: string | null) => (v ? dayjs(v).format('DD/MM/YYYY') : '—') },
+              { title: 'ยอดที่จ่าย', dataIndex: 'net_amount', width: 160, align: 'right' as const, render: (v: number) => money(Number(v)) },
+            ]}
+            summary={(rows) => (
+              <Table.Summary.Row>
+                <Table.Summary.Cell index={0} colSpan={3} align="right"><strong>รวมจ่ายแล้ว</strong></Table.Summary.Cell>
+                <Table.Summary.Cell index={3} align="right"><strong>{money(rows.reduce((s, r) => s + Number(r.net_amount ?? 0), 0))}</strong></Table.Summary.Cell>
+              </Table.Summary.Row>
+            )}
+          />
+        </div>
+      )}
+      {!isPC && (<>
       <div style={subCardStyle}>
-        <div style={{ fontWeight: 600, marginBottom: 8 }}>{isPC ? 'ประวัติการเบิกจ่ายเงินสดย่อย' : 'ประวัติการเบิกจ่ายหนังสือสั่งจ้าง'}</div>
+        <div style={{ fontWeight: 600, marginBottom: 8 }}>ประวัติการเบิกจ่ายหนังสือสั่งจ้าง</div>
         <Table<InvoiceHistoryRow>
           rowKey={(r) => `${r.bill_id}-${r.invoice_no ?? ''}-${r.invoice_date ?? ''}-${r.pay_date ?? ''}`}
           size="small"
@@ -801,7 +859,7 @@ const WOContractorBillTab: React.FC<Props> = ({
                 <Button size="small" icon={<EyeOutlined />} onClick={() => showDetail(r.bill_id)}>รายละเอียด</Button>
               ),
             },
-          ]}
+          ].filter((c) => !(isPO && ['delivery_date', 'bill_date'].includes(String((c as { dataIndex?: string }).dataIndex))))}
         />
         <Modal
           open={!!detail || detailLoading}
@@ -833,6 +891,7 @@ const WOContractorBillTab: React.FC<Props> = ({
           />
         </Modal>
       </div>
+      </>)}
 
       <div style={subCardStyle}>
         <Row gutter={[16, 12]}>
@@ -876,9 +935,18 @@ const WOContractorBillTab: React.FC<Props> = ({
               style={fieldStyle}
               min={0}
               precision={0}
-              addonAfter="วัน"
+              // 0 days = cash: shown as "เงินสด" (typing เงินสด or 0 both mean cash).
+              addonAfter={isPC || f.credit_term_days === 0 ? undefined : 'วัน'}
+              formatter={(v) => (v != null && String(v) !== '' && Number(v) === 0 ? 'เงินสด' : `${v ?? ''}`)}
+              parser={(s) => {
+                const t = (s ?? '').trim()
+                if (t === 'เงินสด' || t.toLowerCase() === 'cash') return 0
+                const n = Number(t.replace(/[^\d]/g, ''))
+                return Number.isFinite(n) ? n : 0
+              }}
               placeholder="AUTO"
-              value={f.credit_term_days ?? undefined}
+              disabled={isPC}
+              value={isPC ? 0 : (f.credit_term_days ?? undefined)}
               onChange={(v) => patch({ credit_term_days: v ?? null })}
             />
           </Col>
@@ -894,13 +962,14 @@ const WOContractorBillTab: React.FC<Props> = ({
         </Row>
       </div>
 
+      {!isPC && (
       <div style={subCardStyle}>
         <Table<InvoiceRow>
           rowKey="key"
           size="small"
           pagination={false}
           dataSource={invoices}
-          columns={invoiceColumns}
+          columns={isPO ? invoiceColumns.filter((c) => !['delivery_date', 'bill_date'].includes(String((c as { dataIndex?: string }).dataIndex))) : invoiceColumns}
           scroll={{ x: 1070 }}
           locale={{ emptyText: 'ยังไม่มีใบกำกับภาษี' }}
           summary={() => (
@@ -924,7 +993,9 @@ const WOContractorBillTab: React.FC<Props> = ({
           </Button>
         </div>
       </div>
+      )}
 
+      {!isPC && (
       <div style={subCardStyle}>
         <Table<SummaryRow>
           rowKey="key"
@@ -937,11 +1008,12 @@ const WOContractorBillTab: React.FC<Props> = ({
           columns={summaryColumns}
         />
       </div>
+      )}
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-        <Button onClick={startNew} disabled={saving}>สร้างรายการใหม่</Button>
-        <Button loading={saving} onClick={() => handleSave('DRAFT')}>บันทึกร่าง</Button>
-        <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={() => handleSave('SAVED')}>บันทึก</Button>
+        <Button onClick={startNew} disabled={saving || locked}>สร้างรายการใหม่</Button>
+        <Button loading={saving} disabled={locked} onClick={() => handleSave('DRAFT')}>บันทึกร่าง</Button>
+        <Button type="primary" icon={<SaveOutlined />} loading={saving} disabled={locked} onClick={() => handleSave('SAVED')}>บันทึก</Button>
       </div>
       {billId ? (
         <div style={{ textAlign: 'right', marginTop: 8, color: '#6b7280', fontSize: 12 }}>

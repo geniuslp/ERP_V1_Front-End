@@ -491,17 +491,16 @@ const POFooter = ({data,blank=false}:{data:POData;blank?:boolean}) => {
               <div key={i} className="auth-col">
                 {/* Approval by user ID: creator / approver usernames, centred in the box; never a signature image. */}
                 <div className="auth-head" style={{position:'relative'}}>
-                  {!blank && (
-                    <div style={{position:'absolute',top:0,right:0,bottom:0,left:0,display:'flex',alignItems:'center',justifyContent:'center'}}>
-                      <SignerId name={sig ? sig.username || sig.full_name : creator} boxMm={48} />
-                    </div>
-                  )}
+                  {/* Shown on every page (also when the PO runs over several pages), not only the last one. */}
+                  <div style={{position:'absolute',top:0,right:0,bottom:0,left:0,display:'flex',alignItems:'center',justifyContent:'center'}}>
+                    <SignerId name={sig ? sig.username || sig.full_name : creator} boxMm={48} />
+                  </div>
                 </div>
                 <div className="auth-body">
                   <div style={{fontWeight:600}}>{col.label}</div>
                 </div>
                 {/* Approver: the date of the LATEST approval (a re-approval after an edit replaces the first one), not the document date. */}
-                <div className="auth-date"><span style={v}>({sig?.approved_at ? dayjs(sig.approved_at).format('DD/MM/YYYY') : data.poDate})</span></div>
+                <div className="auth-date">({sig?.approved_at ? dayjs(sig.approved_at).format('DD/MM/YYYY') : data.poDate})</div>
               </div>
             )
           })}

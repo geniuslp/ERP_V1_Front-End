@@ -96,6 +96,29 @@ const FinancePaymentDetailPage: React.FC = () => {
   const [woContractValue, setWoContractValue] = useState(0)
   // WO retention (เงินประกัน) — held back, so it is not part of what is still payable.
   const [woRetention, setWoRetention] = useState(0)
+  // AP lock: a document paid in full cannot get new / changed bills. Only a Finance Manager may (canOverride), with a reason
+  // that is sent with every save (override_reason) and kept by the backend.
+  const [apLock, setApLock] = useState<{ closed: boolean; canOverride: boolean }>({ closed: false, canOverride: false })
+  const [overrideReason, setOverrideReason] = useState('')
+  const [overrideOpen, setOverrideOpen] = useState(false)
+  const [overrideDraft, setOverrideDraft] = useState('')
+  const lockKey = `${docType}-${docId}`
+  useEffect(() => { setOverrideReason('') }, [lockKey])
+  // Re-read after every bill change (the panel reports the paid / contract / retention figures after each save).
+  useEffect(() => {
+    if (!docType || !docId || !['WO', 'PO', 'PC'].includes(docType)) return
+    let live = true
+    axios
+      .get(`${BASE_URL}/wo-contractor-log/lock/${docType.toLowerCase()}/${docId}`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      .then((res) => {
+        const d = res.data?.data
+        if (live && d) setApLock({ closed: !!d.closed, canOverride: !!d.can_override })
+      })
+      .catch(() => { /* leave the page as it is: the API still enforces the lock on save */ })
+    return () => { live = false }
+  }, [docType, docId, billPaid, woContractValue, woRetention, accessToken])
+  const apLocked = apLock.closed && !overrideReason
+
 
   // Auto-fill with the selected sum (capped at the remaining balance) whenever the selection
   // or a selected row's amount changes; the user can still overtype until the next change.
@@ -190,7 +213,8 @@ const FinancePaymentDetailPage: React.FC = () => {
   const baseAmount = isLogDoc && woContractValue > 0 ? woContractValue : (docItem?.net_amount ?? 0)
   const remaining = isLogDoc && woContractValue > 0
     ? Math.max(baseAmount - woRetention - paidAmount, 0)
-    : Math.max((docItem?.remaining_to_pay ?? Math.max(baseAmount - loggedPaid, 0)) - billPaid, 0)
+    // the API's remaining_to_pay already counts the saved bills
+    : Math.max(docItem?.remaining_to_pay ?? Math.max(baseAmount - loggedPaid - billPaid, 0), 0)
   // Remaining is only trustworthy once the document itself has loaded.
   const fullyPaid = !!docItem && remaining <= 0
   const cancelledIds = new Set(log.filter((l) => l.reverses_id != null).map((l) => l.reverses_id as number))
@@ -511,7 +535,23 @@ const FinancePaymentDetailPage: React.FC = () => {
 
       {isLogDoc && docId && (
         <Card title={docType === 'PC' ? 'บันทึกการจ่ายเงินของเงินสดย่อย' : docType === 'PO' ? 'บันทึกการจ่ายเงินของใบสั่งซื้อ' : 'บันทึกงานของผู้รับเหมาตามใบสั่งจ้าง'} style={{ ...cardStyle, marginBottom: 20 }}>
-          <WOContractorLogPanel {...(docType === 'PC' ? { pcId: Number(docId) } : docType === 'PO' ? { poId: Number(docId) } : { woId: Number(docId) })} onBillsPaidChange={(paid, contract, retention) => { setBillPaid(paid); setWoContractValue(contract); setWoRetention(retention) }} />
+          {apLock.closed && (
+            <Alert
+              style={{ marginBottom: 16 }}
+              type={overrideReason ? 'info' : 'warning'}
+              showIcon
+              message={overrideReason ? 'กำลังแก้ไขด้วยสิทธิ์ Finance Manager' : 'จ่ายเงินครบแล้ว — ล็อกการแก้ไข'}
+              description={overrideReason
+                ? `เหตุผล: ${overrideReason} (บันทึกไว้ในประวัติการแก้ไข)`
+                : apLock.canOverride
+                  ? 'เอกสารนี้จ่ายครบ 100% แล้ว หากต้องแก้ไขต้องระบุเหตุผล'
+                  : 'เอกสารนี้จ่ายครบ 100% แล้ว แก้ไขได้เฉพาะ Finance Manager'}
+              action={apLock.canOverride && !overrideReason ? (
+                <Button size="small" type="primary" onClick={() => { setOverrideDraft(''); setOverrideOpen(true) }}>แก้ไข (Finance Manager)</Button>
+              ) : undefined}
+            />
+          )}
+          <WOContractorLogPanel {...(docType === 'PC' ? { pcId: Number(docId) } : docType === 'PO' ? { poId: Number(docId) } : { woId: Number(docId) })} onBillsPaidChange={(paid, contract, retention) => { setBillPaid(paid); setWoContractValue(contract); setWoRetention(retention) }} locked={apLocked} overrideReason={overrideReason || undefined} />
         </Card>
       )}
 
@@ -652,6 +692,21 @@ const FinancePaymentDetailPage: React.FC = () => {
       </Card>
       )}
 
+      <Modal
+        open={overrideOpen}
+        title="แก้ไขเอกสารที่จ่ายครบแล้ว"
+        okText="ยืนยัน"
+        cancelText="ยกเลิก"
+        onCancel={() => setOverrideOpen(false)}
+        onOk={() => {
+          if (!overrideDraft.trim()) { message.warning('กรุณาระบุเหตุผล'); return }
+          setOverrideReason(overrideDraft.trim())
+          setOverrideOpen(false)
+        }}
+      >
+        <div style={{ marginBottom: 8 }}>เอกสารนี้จ่ายครบ 100% แล้ว การแก้ไขจะถูกบันทึกพร้อมเหตุผลและชื่อผู้แก้ไข</div>
+        <Input.TextArea rows={3} maxLength={500} value={overrideDraft} onChange={(e) => setOverrideDraft(e.target.value)} placeholder="เหตุผลในการแก้ไข (จำเป็น)" />
+      </Modal>
       <Modal
         title="ยกเลิกการจ่ายเงิน"
         open={!!cancelTarget}

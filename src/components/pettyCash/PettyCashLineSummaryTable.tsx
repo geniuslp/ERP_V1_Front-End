@@ -1,9 +1,9 @@
 import React from 'react'
-import { Table, Button, Tooltip, Empty } from 'antd'
+import { Table, Button, Tooltip, Empty, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
 import ConfirmDeleteButton from '@/components/common/ConfirmDeleteButton'
-import type { PettyCashLineForm } from '@/types/pettyCash'
+import { PC_STOCK_MODE_LABEL, type PettyCashLineForm } from '@/types/pettyCash'
 import { formatCostCodeDisplay } from '@/utils/costCode'
 
 export type LineModalMode = 'view' | 'edit' | 'add'
@@ -35,6 +35,16 @@ const PettyCashLineSummaryTable: React.FC<Props> = ({ items, canEdit, onOpenLine
       title: 'Expense',
       key: 'expense',
       render: (_v, r) => (r.isNew ? '-' : r.description || r.mat_name_th || '-'),
+    },
+    {
+      title: 'ประเภท',
+      key: 'stock_mode',
+      width: 90,
+      align: 'center',
+      render: (_v, r) =>
+        r.isNew || !r.stock_mode ? '-' : (
+          <Tag color={r.stock_mode === 'STOCK_IN' ? 'green' : 'default'} style={{ margin: 0 }}>{PC_STOCK_MODE_LABEL[r.stock_mode]}</Tag>
+        ),
     },
     { title: 'Vendor', key: 'vendor', render: (_v, r) => (r.isNew ? '-' : r.supplier_name || '-') },
     { title: 'Amount', key: 'amount', align: 'right', render: (_v, r) => blank(r, money(r.amount)) },
