@@ -41,3 +41,24 @@ export function topAncestorId(menus: TreeNode[], id: number): number | null {
   }
   return cur ? cur.id : null
 }
+
+/**
+ * Name of the sub-group a leaf menu sits in, i.e. the menu names between its top-level module and itself
+ * (joined with " › "), or null when the leaf hangs directly under the module. Used to split a module's rows into
+ * sections in the permission matrix, mirroring the sidebar (e.g. Memo › สร้างใบบันทึก › 1.1 Project).
+ */
+export function subGroupPath(menus: Array<TreeNode & { menu_name?: string }>, id: number): string | null {
+  const byId = new Map(menus.map((m) => [m.id, m]))
+  const leaf = byId.get(id)
+  if (!leaf || leaf.parent_id === null) return null
+  const names: string[] = []
+  const seen = new Set<number>([id])
+  let cur = byId.get(leaf.parent_id)
+  while (cur && cur.parent_id !== null) {
+    if (seen.has(cur.id)) return null
+    seen.add(cur.id)
+    names.unshift(cur.menu_name ?? '')
+    cur = byId.get(cur.parent_id)
+  }
+  return names.length > 0 ? names.join(' › ') : null
+}

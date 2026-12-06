@@ -20,6 +20,8 @@ const MemoListPage = lazy(() => import('@/pages/memo/MemoListPage'))
 const MemoApprovalPage = lazy(() => import('@/pages/memo/MemoApprovalPage'))
 const MemoDetailPage = lazy(() => import('@/pages/memo/MemoDetailPage'))
 const MemoCreateEditPage = lazy(() => import('@/pages/memo/MemoCreateEditPage'))
+const MemoPDCreatePage = lazy(() => import('@/pages/memo/MemoPDCreatePage'))
+const MemoPDListPage = lazy(() => import('@/pages/memo/MemoPDListPage'))
 const PRCreatePage = lazy(() => import('@/pages/pr/PRCreatePage'))
 const PRStatusPage = lazy(() => import('@/pages/pr/PRStatusPage'))
 const PRDetailPage = lazy(() => import('@/pages/pr/PRDetailPage'))
@@ -101,6 +103,7 @@ const StockMovementHistoryPage = lazy(() => import('@/pages/stock/StockMovementH
 const ProjectStockBalancePage = lazy(() => import('@/pages/stock/ProjectStockBalancePage'))
 const FinancePaymentsPage = lazy(() => import('@/pages/finance/FinancePaymentsPage'))
 const FinancePaymentDetailPage = lazy(() => import('@/pages/finance/FinancePaymentDetailPage'))
+const MaterialOnSitePage = lazy(() => import('@/pages/pm/MaterialOnSitePage'))
 const ProjectOverviewPage = lazy(() => import('@/pages/project-overview/ProjectOverviewPage'))
 const HowToVideosPage = lazy(() => import('@/pages/howto/HowToVideosPage'))
 const HowToUploadPage = lazy(() => import('@/pages/howto/HowToUploadPage'))
@@ -137,6 +140,20 @@ const AppRoutes: React.FC = () => (
               <Route path="/memo/:id/approval-detail" element={<MemoDetailPage showApproveActions={true} />} />
               <Route path="/memo/create" element={
                 <RequirePermission menuCode="MENU_MEMO_CREATE" action="write"><MemoCreateEditPage key="memo-create" /></RequirePermission>
+              } />
+              <Route path="/memo-pd/create" element={
+                <RequirePermission menuCode="MENU_MEMO_PD_CREATE" action="write"><MemoPDCreatePage /></RequirePermission>
+              } />
+              <Route path="/memo-pd" element={
+                <RequirePermission menuCode="MENU_MEMO_PD_LIST" action="read"><MemoPDListPage /></RequirePermission>
+              } />
+              <Route path="/memo-pd/approval" element={
+                <RequirePermission menuCode="MENU_MEMO_PD_APPROVAL" action="read"><MemoPDListPage approval /></RequirePermission>
+              } />
+              {/* opened from 2.2 (view) or 3.2 (approve): the API checks the read right of 1.2 / 2.2 / 3.2 */}
+              <Route path="/memo-pd/:id" element={<MemoPDCreatePage key="pd-view" mode="view" />} />
+              <Route path="/memo-pd/:id/edit" element={
+                <RequirePermission menuCode="MENU_MEMO_PD_CREATE" action="write"><MemoPDCreatePage key="pd-edit" mode="edit" /></RequirePermission>
               } />
               <Route path="/memo/:id" element={<MemoDetailPage />} />
               <Route path="/memo/:id/edit" element={<MemoCreateEditPage key="memo-edit" />} />
@@ -375,6 +392,9 @@ const AppRoutes: React.FC = () => (
               } />
               <Route path="/admin/erp-issues/:id" element={
                 <RequirePermission menuCode="MENU_ERP_ISSUE_ADMIN" action="read"><ERPIssueDetailPage /></RequirePermission>
+              } />
+              <Route path="/pm/material-on-site" element={
+                <RequirePermission menuCode="MENU_PM_MATERIAL_ON_SITE" action="read"><MaterialOnSitePage /></RequirePermission>
               } />
               <Route path="/project-overview" element={
                 <RequirePermission menuCode="MENU_PROJECT_OVERVIEW" action="read"><ProjectOverviewPage /></RequirePermission>

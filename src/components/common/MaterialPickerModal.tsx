@@ -44,6 +44,8 @@ interface Props {
   hasCostSubgroup?: boolean
   /** Opt-in (Create PO page only): compact rows/fonts + drag-to-resize columns. Default off keeps PR/Petty Cash unchanged. */
   compact?: boolean
+  /** Opt-in (Memo PD): one material at a time (radio). Default off = multi-select, unchanged for every other page. */
+  singleSelect?: boolean
 }
 
 // Local react-resizable pattern (same as POItemsTable.tsx / PRHistoryPage.tsx) — no shared component.
@@ -79,7 +81,7 @@ const CompactCell: React.FC<React.TdHTMLAttributes<HTMLTableCellElement>> = (pro
   <td {...props} style={{ ...props.style, padding: '4px 8px', fontSize: 12 }} />
 )
 
-const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showStockLookup = false, projectCode, hasCostSubgroup = false, compact = false }) => {
+const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showStockLookup = false, projectCode, hasCostSubgroup = false, compact = false, singleSelect = false }) => {
   const [colWidths, setColWidths] = useState<Record<string, number>>({})
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   const screens = useBreakpoint()
@@ -328,8 +330,15 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
   const compactScrollX = compactColumns.reduce((s: number, c: any) => s + c.width, 48)
 
   const rowSelection = {
+    type: (singleSelect ? 'radio' : 'checkbox') as 'radio' | 'checkbox',
     selectedRowKeys: selectedKeys,
     onChange: (keys: React.Key[], rows: Material[]) => {
+      if (singleSelect) {
+        setSelectedKeys(keys.slice(-1))
+        setSelectedRows(rows.slice(-1))
+        rows.slice(-1).forEach((r) => ensureStockLookup(r.mat_code))
+        return
+      }
       const currentCodes = new Set(data.map((d) => d.mat_code))
       const keptKeys = selectedKeys.filter((k) => !currentCodes.has(String(k)))
       const keptRows = selectedRows.filter((r) => !currentCodes.has(r.mat_code))
@@ -341,7 +350,11 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
 
   const toggleRow = (row: Material) => {
     const isSelected = selectedKeys.includes(row.mat_code)
-    if (isSelected) {
+    if (singleSelect && !isSelected) {
+      setSelectedKeys([row.mat_code])
+      setSelectedRows([row])
+      ensureStockLookup(row.mat_code)
+    } else if (isSelected) {
       setSelectedKeys(selectedKeys.filter((k) => k !== row.mat_code))
       setSelectedRows(selectedRows.filter((r) => r.mat_code !== row.mat_code))
     } else {

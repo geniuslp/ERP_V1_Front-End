@@ -1,0 +1,212 @@
+import TableScrollEnd from '@/components/common/TableScrollEnd'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Button, Card, DatePicker, Input, Popconfirm, Select, Space, Tag, Tooltip, message } from 'antd'
+import { DeleteOutlined, EditOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import axios from 'axios'
+import dayjs from 'dayjs'
+import { Resizable, type ResizeCallbackData } from 'react-resizable'
+import 'react-resizable/css/styles.css'
+import PageHeader from '@/components/common/PageHeader'
+import DateTimeText from '@/components/common/DateTimeText'
+import ResponsiveTable from '@/components/common/ResponsiveTable'
+import { useAppSelector } from '@/store'
+
+// Memo > 2. ตรวจสอบสถานะ > 2.2 (Production) — menu MENU_MEMO_PD_LIST, API GET/DELETE /memo-pd (+ GET/PUT /memo-pd/:id).
+// Modelled on MemoListPage (same filters, resizable columns, scroll, pagination). First column = จัดการ (ดู / แก้ไข / ลบ), then No.
+// Edit and delete are for the creator's own DRAFT only (the server enforces it too). Approve By / Approve Date will be added
+// together with the approval flow (not wired yet).
+
+const BASE_URL = (import.meta as any).env?.VITE_API_URL
+const cardStyle: React.CSSProperties = { borderRadius: 12, border: 'none', boxShadow: '0 2px 12px rgba(15,45,94,0.08)' }
+
+interface Row {
+  id: number
+  memo_pd_no: string
+  project_code: string
+  project_name: string | null
+  job_code: string | null
+  requested_by_name: string | null
+  approver_name: string | null
+  status: string
+  created_at: string
+  approved_at: string | null
+  remark: string | null
+  can_edit: boolean
+}
+
+const STATUS_LABEL: Record<string, { text: string; color: string }> = {
+  DRAFT: { text: 'ร่าง', color: 'default' },
+  PENDING_APPROVAL: { text: 'รออนุมัติ', color: 'orange' },
+  APPROVED: { text: 'อนุมัติแล้ว', color: 'green' },
+  REJECTED: { text: 'ถูกปฏิเสธ', color: 'red' },
+  CANCELLED: { text: 'ยกเลิก', color: 'default' },
+}
+
+// Same react-resizable pattern as MemoListPage.tsx (no shared component exists).
+interface ResizableTitleProps extends React.HTMLAttributes<HTMLElement> {
+  onResize?: (e: React.SyntheticEvent, data: ResizeCallbackData) => void
+  width?: number
+}
+const ResizableTitle: React.FC<ResizableTitleProps> = (props) => {
+  const { onResize, width, ...restProps } = props
+  if (!width || !onResize) return <th {...restProps} />
+  return (
+    <Resizable
+      width={width}
+      height={0}
+      minConstraints={[60, 0]}
+      handle={
+        <span
+          className="react-resizable-handle"
+          onClick={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', right: -5, bottom: 0, top: 0, width: 10, cursor: 'col-resize', zIndex: 1 }}
+        />
+      }
+      onResize={onResize}
+      draggableOpts={{ enableUserSelectHack: false }}
+    >
+      <th {...restProps} style={{ ...restProps.style, position: 'relative' }} />
+    </Resizable>
+  )
+}
+
+const DEFAULT_WIDTHS = { actions: 130, no: 190, project: 240, job: 100, remark: 220, created: 150, by: 150, approver: 150, approvedAt: 150, status: 120 }
+type WidthKey = keyof typeof DEFAULT_WIDTHS
+
+const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
+  const navigate = useNavigate()
+  const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
+  const headers = useMemo(() => ({ Authorization: `Bearer ${accessToken}` }), [accessToken])
+  const [rows, setRows] = useState<Row[]>([])
+  const [loading, setLoading] = useState(false)
+  const [search, setSearch] = useState('')
+  // 3.2 (approval): only documents assigned to me, defaulting to the ones still waiting
+  const [status, setStatus] = useState<string | undefined>(approval ? 'PENDING_APPROVAL' : undefined)
+  const [range, setRange] = useState<[dayjs.Dayjs | null, dayjs.Dayjs | null] | null>(null)
+  const [widths, setWidths] = useState(DEFAULT_WIDTHS)
+
+  const fetchData = useCallback(async () => {
+    if (!accessToken) return
+    setLoading(true)
+    try {
+      const res = await axios.get(`${BASE_URL}/memo-pd${approval ? '/approval' : ''}`, {
+        headers,
+        params: {
+          limit: 200,
+          search: search || undefined,
+          status: status || undefined,
+          date_from: range?.[0] ? range[0].format('YYYY-MM-DD') : undefined,
+          date_to: range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
+        },
+      })
+      setRows(res.data?.data ?? [])
+    } catch (err: any) {
+      message.error(err?.response?.data?.error || err?.response?.data?.message || 'โหลดข้อมูล Memo PD ไม่สำเร็จ')
+    } finally {
+      setLoading(false)
+    }
+  }, [accessToken, headers, search, status, range])
+
+  useEffect(() => { fetchData() }, [fetchData])
+
+  const handleDelete = async (id: number) => {
+    try {
+      await axios.delete(`${BASE_URL}/memo-pd/${id}`, { headers })
+      message.success('ลบใบบันทึก Memo PD สำเร็จ')
+      fetchData()
+    } catch (err: any) {
+      message.error(err?.response?.data?.error || err?.response?.data?.message || 'ลบไม่สำเร็จ')
+    }
+  }
+
+  const handleReset = () => { setSearch(''); setStatus(approval ? 'PENDING_APPROVAL' : undefined); setRange(null) }
+  const openUrl = (id: number) => (approval ? `/memo-pd/${id}?for_approval=true` : `/memo-pd/${id}`)
+
+  // one resizable column = width + header resize handler
+  const rz = (key: WidthKey) => ({
+    width: widths[key],
+    onHeaderCell: () => ({
+      width: widths[key],
+      onResize: (_e: React.SyntheticEvent, d: ResizeCallbackData) => setWidths((w) => ({ ...w, [key]: d.size.width })),
+    }),
+  })
+  const dash = <span style={{ color: '#9ca3af' }}>—</span>
+
+  const columns = [
+    {
+      title: 'จัดการ', key: 'actions', fixed: 'left' as const, ...rz('actions'),
+      render: (_: unknown, r: Row) => (
+        <Space>
+          <Tooltip title="ดู"><Button size="small" icon={<EyeOutlined />} onClick={() => navigate(openUrl(r.id))} /></Tooltip>
+          {!approval && r.can_edit && <Tooltip title="แก้ไข"><Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/memo-pd/${r.id}/edit`)} /></Tooltip>}
+          {!approval && r.can_edit && (
+            <Popconfirm title="ยืนยันการลบใบบันทึก Memo PD นี้?" okText="ลบ" cancelText="ยกเลิก" onConfirm={() => handleDelete(r.id)}>
+              <Tooltip title="ลบ"><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip>
+            </Popconfirm>
+          )}
+        </Space>
+      ),
+    },
+    {
+      title: 'Memo PD No.', dataIndex: 'memo_pd_no', key: 'memo_pd_no', ...rz('no'),
+      render: (v: string, r: Row) => <a style={{ color: '#2563eb', fontWeight: 600 }} onClick={() => navigate(openUrl(r.id))}>{v}</a>,
+    },
+    {
+      title: 'Project', key: 'project', ellipsis: true, ...rz('project'),
+      // on-screen convention: "{code} {name}", single space
+      render: (_: unknown, r: Row) => [r.project_code, r.project_name].filter(Boolean).join(' ') || dash,
+    },
+    { title: 'Job', dataIndex: 'job_code', key: 'job_code', ...rz('job'), render: (v: string | null) => v || '-' },
+    { title: '(Memo PD) Remark', dataIndex: 'remark', key: 'remark', ellipsis: true, ...rz('remark'), render: (v: string | null) => v || dash },
+    { title: 'Created Date', dataIndex: 'created_at', key: 'created_at', ...rz('created'), render: (v: string) => <DateTimeText value={v} /> },
+    { title: 'Create By', dataIndex: 'requested_by_name', key: 'requested_by_name', ...rz('by'), render: (v: string | null) => v || '-' },
+    { title: 'Approve By', dataIndex: 'approver_name', key: 'approver_name', ...rz('approver'), render: (v: string | null) => v || dash },
+    { title: 'Approve Date', dataIndex: 'approved_at', key: 'approved_at', ...rz('approvedAt'), render: (v: string | null) => <DateTimeText value={v} /> },
+    {
+      title: 'สถานะ', dataIndex: 'status', key: 'status', ...rz('status'),
+      render: (v: string) => { const s = STATUS_LABEL[v] ?? { text: v, color: 'default' }; return <Tag color={s.color}>{s.text}</Tag> },
+    },
+  ]
+
+  return (
+    <div>
+      <PageHeader
+        title={approval ? 'อนุมัติใบบันทึก Memo PD' : 'ตรวจสอบสถานะ Memo PD'}
+        subtitle={approval ? 'ใบบันทึกขอซื้อ (Memo PD) ที่รอคุณอนุมัติ' : 'ติดตามสถานะใบบันทึกขอซื้อ (Memo PD) ทั้งหมด'}
+        breadcrumbs={[{ title: 'หน้าหลัก' }, { title: 'ใบบันทึกขอซื้อ (Memo)' }, { title: approval ? 'อนุมัติใบบันทึก (Production)' : 'ตรวจสอบสถานะ (Production)' }]}
+      />
+      <Card style={cardStyle}>
+        <Space style={{ marginBottom: 16, width: '100%', flexWrap: 'wrap' }}>
+          <Input
+            placeholder="ค้นหาเลขที่ Memo PD / รหัสโครงการ" value={search} onChange={(e) => setSearch(e.target.value)}
+            onPressEnter={fetchData} style={{ width: 240 }} allowClear
+          />
+          <Select
+            placeholder="สถานะ" value={status} onChange={setStatus} allowClear style={{ width: 180 }}
+            options={Object.entries(STATUS_LABEL).map(([value, s]) => ({ value, label: s.text }))}
+          />
+          <DatePicker.RangePicker value={range as any} onChange={(v) => setRange(v as any)} format="DD/MM/YYYY" />
+          <Button type="primary" icon={<SearchOutlined />} onClick={fetchData}>ค้นหา</Button>
+          <Button icon={<ReloadOutlined />} onClick={handleReset}>รีเซต</Button>
+        </Space>
+
+        <TableScrollEnd>
+          <ResponsiveTable
+            rowKey="id"
+            loading={loading}
+            columns={columns}
+            components={{ header: { cell: ResizableTitle } }}
+            dataSource={rows}
+            size="small"
+            scroll={{ x: 1650 }}
+            pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (total: number) => `ทั้งหมด ${total} รายการ` }}
+            locale={{ emptyText: 'ไม่พบข้อมูลใบบันทึกขอซื้อ (Memo PD)' }}
+          />
+        </TableScrollEnd>
+      </Card>
+    </div>
+  )
+}
+
+export default MemoPDListPage

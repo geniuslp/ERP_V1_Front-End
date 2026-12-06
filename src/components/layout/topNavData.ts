@@ -27,11 +27,20 @@ export const PARAM_REQUIRED_MENU_CODES = ['MENU_IC_PO_RECEIVE', 'MENU_IC_PO_RETU
 // Remove a code from this list when its page is added (the route already has to exist in App.tsx).
 export const COMING_SOON_MENU_CODES = ['MENU_OF_RPT_PR_ITEMS', 'MENU_OF_RPT_PETTY_CASH', 'MENU_OF_RPT_DELETED', 'MENU_MEMO_RPT_ALL', 'MENU_MEMO_RPT_DELETED',
   // เอกสารแจ้งซ่อม 5.2–5.5 (only 5.1 is built)
-  'MENU_REPAIR_ANALYSIS', 'MENU_REPAIR_PARTS', 'MENU_REPAIR_HANDOVER', 'MENU_REPAIR_PM']
+  'MENU_REPAIR_ANALYSIS', 'MENU_REPAIR_PARTS', 'MENU_REPAIR_HANDOVER', 'MENU_REPAIR_PM',
+  // Memo x.2 (Production): menu entries only, pages not built yet (x.1 Project = the existing memo pages)
+  // (1.2 MENU_MEMO_PD_CREATE and 2.2 MENU_MEMO_PD_LIST have pages now — migrations 085 / 088 set their paths; 3.2 MENU_MEMO_PD_APPROVAL too, migration 093)
+  // PM (Project Management): only 1.1 Budget Cost and 7.2 Project Status Overview have pages (they reuse the PO / AP ones)
+  'MENU_PM_BUDGET_CONTROL', 'MENU_PM_BUDGET_APPROVE', 'MENU_PM_BUDGET_REVISE',
+  'MENU_PM_FORECAST_INCOME', 'MENU_PM_FORECAST_BUDGET', 'MENU_PM_FORECAST_MONTHLY', 'MENU_PM_DEPT_BUDGET',
+  'MENU_PM_INQ_CONTROL', 'MENU_PM_INQ_MONITOR', 'MENU_PM_INQ_CASHFLOW', 'MENU_PM_INQ_BILLING', 'MENU_PM_INQ_HO_EXPENSE',
+  'MENU_PM_INQ_MAT_PRICE', 'MENU_PM_RPT_ACTUAL_COST', 'MENU_PM_RPT_PURCHASE_COST', 'MENU_PM_RPT_SUMMARY_COST', 'MENU_PM_RPT_CASHFLOW']
 export const COMING_SOON_TITLE = 'ยังไม่เปิดใช้งาน'
 
 // Groups shown as one numbered entry whose pages slide out to the side on hover (desktop dropdown).
-export const FLYOUT_GROUP_CODES = ['MENU_OF_REPORT', 'MENU_PETTY_CASH_GROUP', 'MENU_MEMO_REPORT', 'master-stock', 'MENU_REPAIR']
+export const FLYOUT_GROUP_CODES = ['MENU_OF_REPORT', 'MENU_PETTY_CASH_GROUP', 'MENU_MEMO_REPORT', 'master-stock', 'MENU_REPAIR',
+  'MENU_MEMO_CREATE_GROUP', 'MENU_MEMO_STATUS_GROUP', 'MENU_MEMO_APPROVAL_GROUP',
+  'MENU_PM_BUDGET', 'MENU_PM_MATERIAL', 'MENU_PM_INQUIRY', 'MENU_PM_REPORT']
 
 export function useNavTree() {
   const { can, hasRole, loading, menus } = usePermissionContext()
@@ -98,6 +107,7 @@ const SHORT_LABEL_BY_CODE: Record<string, string> = {
   MENU_PO: 'PO/WO',
   MENU_IC: 'IC',
   MENU_FINANCE: 'AP',
+  MENU_PM: 'PM',
 }
 
 const FIRST_THAI = /[฀-๿]/

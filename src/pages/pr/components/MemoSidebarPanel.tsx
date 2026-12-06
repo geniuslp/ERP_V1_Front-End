@@ -46,7 +46,24 @@ interface MemoSidebarPanelProps {
   formMemoLineIds: number[]
   // Bumped by the caller (after a 409 or a successful save) to refetch the Memo list and the open detail's lines.
   refreshKey?: number
+  // "Production" tab: pick an approved Memo PD instead of a project Memo (links the PR to it, no lines are imported)
+  onSelectPD?: (pd: MemoPDOption, lines: MemoPDLine[]) => void
+  selectedPdId?: number | null
 }
+
+export interface MemoPDOption {
+  id: number
+  memo_pd_no: string
+  project_code: string
+  project_name?: string | null
+  job_code?: string | null
+  created_at?: string
+  remark?: string | null
+  item_count?: number
+  requested_by_name?: string | null
+}
+
+export interface MemoPDLine { id: number; line_no: number; item_type: string; mat_code: string; mat_name: string; qty: number; unit: string }
 
 const sectionTitleStyle: React.CSSProperties = {
   fontSize: 11,
@@ -95,8 +112,16 @@ const mapMemo = (raw: any): Memo => ({
 })
 
 const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
-  open, onClose, onApply, selectedMemoId, lockedMemoId, excludePrId, formMemoLineIds, refreshKey = 0,
+  open, onClose, onApply, selectedMemoId, lockedMemoId, excludePrId, formMemoLineIds, refreshKey = 0, onSelectPD, selectedPdId,
 }) => {
+  const [tab, setTab] = useState<'project' | 'production'>('project')
+  const [pds, setPds] = useState<MemoPDOption[]>([])
+  const [pdLoading, setPdLoading] = useState(false)
+  // Production detail (same flow as a project Memo: open the card -> tick lines -> apply)
+  const [pdDetail, setPdDetail] = useState<MemoPDOption | null>(null)
+  const [pdLines, setPdLines] = useState<MemoPDLine[]>([])
+  const [pdLinesLoading, setPdLinesLoading] = useState(false)
+  const [pdTicked, setPdTicked] = useState<number[]>([])
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   const [view, setView] = useState<'list' | 'detail'>('list')
   const [size, setSize] = useState<SidebarSize>('compact')
@@ -143,6 +168,18 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
     fetchMemos()
   }, [open, search, refreshKey])
 
+  useEffect(() => {
+    if (!open || tab !== 'production' || !onSelectPD) return
+    setPdLoading(true)
+    axios.get(`${BASE_URL}/memo-pd/for-pr`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: { search: search || undefined },
+    })
+      .then((res) => setPds(Array.isArray(res.data?.data) ? res.data.data : []))
+      .catch((err) => { message.error(err?.response?.data?.error || err?.message || 'โหลดข้อมูล Memo PD ไม่สำเร็จ'); setPds([]) })
+      .finally(() => setPdLoading(false))
+  }, [open, tab, search, refreshKey, accessToken, onSelectPD])
+
   const fetchLines = async (memoId: number | string) => {
     setLinesLoading(true)
     try {
@@ -182,12 +219,33 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
 
   const handleCardClick = (memo: Memo) => openDetail(memo)
 
+  const openPdDetail = (pd: MemoPDOption) => {
+    setPdDetail(pd)
+    setPdTicked([])
+    setPdLines([])
+    setPdLinesLoading(true)
+    axios.get(`${BASE_URL}/memo-pd/${pd.id}/pr-lines`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      .then((res) => setPdLines(Array.isArray(res.data?.data) ? res.data.data : []))
+      .catch((err) => { message.error(err?.response?.data?.error || err?.message || 'โหลดรายการ Memo PD ไม่สำเร็จ'); setPdLines([]) })
+      .finally(() => setPdLinesLoading(false))
+  }
+  const pdSelectable = pdLines.filter((l) => l.mat_code).map((l) => l.id)
+  const pdAllTicked = pdSelectable.length > 0 && pdSelectable.every((id) => pdTicked.includes(id))
+  const handlePdApply = () => {
+    if (!pdDetail || !onSelectPD) return
+    const chosen = pdLines.filter((l) => pdTicked.includes(l.id))
+    onSelectPD(pdDetail, chosen)
+    setPdDetail(null)
+    onClose()
+  }
+
   // Every time the panel opens: reset ticks and refetch. Edit mode jumps straight
   // to the PR's own Memo (its list entry may be gone once all its lines are used).
   useEffect(() => {
     if (!open) return
     setTicked([])
     setUnticked([])
+    setPdDetail(null)
     if (lockedMemoId) openDetail({ id: String(lockedMemoId) } as Memo)
     else setView('list')
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -300,10 +358,39 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
             </Space>
           </div>
 
+          {onSelectPD && (
+            <div style={{ padding: '0 16px 8px' }}>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {([
+                  { value: 'project', label: 'Project', color: '#1d4ed8', bg: '#eff6ff' },
+                  { value: 'production', label: 'Production', color: '#d97706', bg: '#fffbeb' },
+                ] as const).map((t) => {
+                  const active = tab === t.value
+                  return (
+                    <div
+                      key={t.value}
+                      onClick={() => setTab(t.value)}
+                      style={{
+                        flex: 1, textAlign: 'center', padding: '6px 0', borderRadius: 8, cursor: 'pointer',
+                        fontWeight: 600, fontSize: 13, userSelect: 'none',
+                        color: active ? '#fff' : t.color,
+                        background: active ? t.color : t.bg,
+                        border: `1px solid ${t.color}`,
+                        boxShadow: active ? '0 2px 8px rgba(15,45,94,0.18)' : 'none',
+                      }}
+                    >
+                      {t.label}
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
           <div style={{ padding: '0 16px 12px' }}>
             <Input
               prefix={<SearchOutlined style={{ color: '#9ca3af' }} />}
-              placeholder="ค้นหา Memo"
+              placeholder={tab === 'production' ? 'ค้นหา Memo PD' : 'ค้นหา Memo'}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               allowClear
@@ -311,7 +398,41 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
           </div>
 
           <div style={{ flex: 1, overflow: 'auto', padding: '0 16px 16px' }}>
-            {loading ? (
+            {tab === 'production' && onSelectPD ? (
+              pdLoading ? (
+                <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
+              ) : pds.length === 0 ? (
+                <Empty description="ไม่พบใบบันทึก Memo PD ที่อนุมัติแล้ว" />
+              ) : (
+                pds.map((pd) => {
+                  const projectText = [pd.project_code, pd.project_name].filter(Boolean).join(' ') || '-'
+                  return (
+                    <div
+                      key={pd.id}
+                      onClick={() => openPdDetail(pd)}
+                      style={{
+                        border: `0.5px solid ${pd.id === selectedPdId ? '#2563eb' : '#dbeafe'}`, borderRadius: 8, padding: '10px 12px',
+                        marginBottom: 8, cursor: 'pointer', background: pd.id === selectedPdId ? '#eff6ff' : 'transparent',
+                      }}
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
+                        <span style={{ color: '#2563eb', fontWeight: 600, fontSize: 12 }}>{pd.memo_pd_no}</span>
+                        <Tag color="green" style={{ margin: 0 }}>อนุมัติแล้ว</Tag>
+                      </div>
+                      <div style={{ fontSize: 11, color: '#60a5fa', display: 'flex', minWidth: 0 }}>
+                        <Tooltip title={projectText}>
+                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0 }}>{projectText}</span>
+                        </Tooltip>
+                        <span style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+                          &nbsp;· {pd.created_at ? dayjs(pd.created_at).format('DD/MM/YYYY') : '—'}
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 11, color: '#16a34a', marginTop: 2 }}>{pd.item_count ?? 0} items</div>
+                    </div>
+                  )
+                })
+              )
+            ) : loading ? (
               <div style={{ textAlign: 'center', padding: 24 }}>
                 <Spin />
               </div>
@@ -491,6 +612,87 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
               }}
             >
               Apply selection (Add {addLines.length} · Remove {removeIds.length})
+            </Button>
+          </div>
+        </div>
+
+
+        {/* ── PRODUCTION DETAIL (Memo PD lines) ── */}
+        <div
+          style={{
+            position: 'absolute', inset: 0, background: '#ffffff', display: 'flex', flexDirection: 'column',
+            transform: pdDetail ? 'translateX(0)' : 'translateX(100%)',
+            transition: 'transform .25s cubic-bezier(.4,0,.2,1)', zIndex: 3,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 16px 8px' }}>
+            <Space size={8}>
+              <Button size="small" type="text" icon={<ArrowLeftOutlined />} onClick={() => setPdDetail(null)} />
+              <span style={{ color: '#2563eb', fontWeight: 600, fontSize: 13 }}>{pdDetail?.memo_pd_no}</span>
+              <Tag color="green" style={{ margin: 0 }}>อนุมัติแล้ว</Tag>
+            </Space>
+            <Space size={8}>
+              <SizeControls size={size} onShrink={() => setSize('compact')} onExpand={() => setSize('expanded')} />
+              <Button size="small" type="text" icon={<CloseOutlined />} onClick={onClose} />
+            </Space>
+          </div>
+          <div style={{ flex: 1, overflow: 'auto', padding: '0 16px 16px' }}>
+            <Descriptions column={1} size="small" style={{ marginBottom: 12 }}>
+              <Descriptions.Item label="Requester">{pdDetail?.requested_by_name || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Project Code">{pdDetail?.project_code || '—'}</Descriptions.Item>
+              <Descriptions.Item label="Date">{pdDetail?.created_at ? dayjs(pdDetail.created_at).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
+            </Descriptions>
+            {pdDetail?.remark && (
+              <div style={{ background: '#f0f5ff', borderRadius: 8, padding: 10, fontSize: 12, marginBottom: 12 }}>{pdDetail.remark}</div>
+            )}
+            <div style={{ borderTop: '0.5px solid #dbeafe', margin: '4px 0 12px' }} />
+            <div style={{ ...sectionTitleStyle, marginBottom: 8 }}>Line Items</div>
+            <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 6 }}>Selected {pdTicked.length} of {pdLines.length}</div>
+            <Table
+              dataSource={pdLines}
+              rowKey="id"
+              size="small"
+              pagination={false}
+              loading={pdLinesLoading}
+              scroll={{ x: 400 }}
+              columns={[
+                { title: '#', dataIndex: 'line_no', key: 'no', width: 32, align: 'center' as const },
+                {
+                  title: 'Description', key: 'description',
+                  render: (_: unknown, r: MemoPDLine) => (
+                    <div style={{ color: r.mat_code ? undefined : '#9ca3af' }}>
+                      <div>{r.mat_name || r.mat_code}</div>
+                      {!r.mat_code && <Tag color="default" style={{ margin: '2px 0 0', fontSize: 11, color: '#374151' }}>ไม่มีรหัสวัสดุ</Tag>}
+                    </div>
+                  ),
+                },
+                { title: 'Qty', dataIndex: 'qty', key: 'qty', width: 52, align: 'right' as const, render: (v: number) => (v ?? 0).toLocaleString('th-TH') },
+                { title: 'Unit', dataIndex: 'unit', key: 'unit', width: 52 },
+              ]}
+              rowSelection={{
+                selectedRowKeys: pdTicked,
+                columnWidth: 36,
+                columnTitle: (
+                  <Checkbox
+                    checked={pdAllTicked}
+                    indeterminate={pdTicked.length > 0 && !pdAllTicked}
+                    disabled={pdSelectable.length === 0}
+                    onChange={(e) => setPdTicked(e.target.checked ? pdSelectable : [])}
+                  />
+                ),
+                getCheckboxProps: (l: MemoPDLine) => ({ disabled: !l.mat_code }),
+                onSelect: (l: MemoPDLine, selected: boolean) => setPdTicked((prev) => (selected ? [...prev, l.id] : prev.filter((id) => id !== l.id))),
+              }}
+            />
+          </div>
+          <div style={{ padding: 16, borderTop: '0.5px solid #dbeafe' }}>
+            <Button
+              type="primary" icon={<CheckOutlined />} block
+              disabled={!pdDetail || pdLinesLoading || pdTicked.length === 0}
+              onClick={handlePdApply}
+              style={{ background: 'linear-gradient(135deg, #d97706, #b45309)', border: 'none', boxShadow: '0 4px 16px rgba(217,119,6,0.4)' }}
+            >
+              Apply selection (Add {pdTicked.length})
             </Button>
           </div>
         </div>

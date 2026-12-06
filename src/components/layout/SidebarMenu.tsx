@@ -42,6 +42,7 @@ const topIconMap: Record<string, React.ReactNode> = {
   MENU_PROJECT_OVERVIEW: <FundOutlined />,
   MENU_IC: <DatabaseOutlined />,
   MENU_HOWTO: <VideoCameraOutlined />,
+  MENU_PM: <FundOutlined />,
 }
 
 // Sub-menu codes whose child route requires a param (:projectId) with no

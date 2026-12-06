@@ -121,6 +121,8 @@ export interface PRItemsTableHandle {
   addMemoLines: (lines: MemoLineInput[]) => void
   // Remove Memo-derived lines by memo_line id (confirms first if a material was already chosen).
   removeMemoLinesByIds: (ids: number[]) => void
+  // Memo PD ("Production") lines: plain PR lines with the material already set; replaces earlier Memo PD lines.
+  addPdLines: (lines: { mat_code: string; mat_name: string; qty: number; unit: string }[]) => void
 }
 
 const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
@@ -163,6 +165,27 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
           memoLineQty: Number(l.quantity) > 0 ? Number(l.quantity) : 1,
         }))
         return [...prev, ...added].map((i, idx) => ({ ...i, no: idx + 1 }))
+      })
+    },
+    addPdLines: (lines) => {
+      setItems((prev) => {
+        const stamp = Date.now()
+        const added: PRItem[] = lines.map((l, i) => ({
+          key: `pd-${stamp}-${i}`,
+          no: 0,
+          code: l.mat_code,
+          description: l.mat_name,
+          spec: '',
+          qtyPR: Number(l.qty) > 0 ? Number(l.qty) : 1,
+          qtyStock: Number(l.qty) > 0 ? Number(l.qty) : 1,
+          unit: l.unit,
+          remark: '',
+          costSubgroupId: null,
+          costCodeLabel: null,
+          deductStock: true,
+        }))
+        const kept = prev.filter((i) => !i.key.startsWith('pd-'))
+        return [...kept, ...added].map((i, idx) => ({ ...i, no: idx + 1 }))
       })
     },
     removeMemoLinesByIds: (ids) => {

@@ -2,11 +2,12 @@ import React from 'react'
 import { Skeleton } from 'antd'
 import type { PermField, PermMenu, PermRole, RoleMenuPermission } from '@/types/permission.types'
 import PermissionCell from './PermissionCell'
+import { ModuleHeaderRow, SubGroupHeaderRow, PermTreeToolbar, usePermTreeView, numberModule, moduleKey, subKey } from './PermTreeParts'
 
 export interface PermissionModuleGroup {
   moduleId: number
   moduleLabel: string
-  menus: PermMenu[]
+  menus: Array<PermMenu & { subGroup?: string | null }>
 }
 
 interface PermissionGridProps {
@@ -17,7 +18,7 @@ interface PermissionGridProps {
   isChanged: (roleId: number, menuId: number) => boolean
   hasRoleChanges: (roleId: number) => boolean
   onToggle: (roleId: number, menuId: number, field: PermField, value: boolean) => void
-  getOverriddenOffFields?: (roleId: number, menuId: number) => Partial<Record<PermField, boolean>>
+  getOverriddenOffFields?: (roleId: number, menuId: number) => Partial<Record<PermField, boolean>> | undefined
   globalRoleIds?: Set<number>
 }
 
@@ -73,6 +74,10 @@ const PermissionGrid: React.FC<PermissionGridProps> = ({
   // for roles awaiting rollout — is_active only gates real permission resolution,
   // not visibility here.
   const activeRoles = roles
+  const view = usePermTreeView()
+  const numbered = moduleGroups.map((g, i) => ({ g, no: i + 1, nums: numberModule(i + 1, g.menus) }))
+  const shown = numbered.filter(({ g }) => view.moduleFilter === undefined || g.moduleId === view.moduleFilter)
+  const allKeys = numbered.flatMap(({ g, nums }) => [moduleKey(g.moduleId), ...Array.from(nums.subNo.keys()).map((k) => subKey(g.moduleId, k))])
 
   const isFirstGlobalCol = (roleIdx: number): boolean => {
     if (!globalRoleIds || globalRoleIds.size === 0 || roleIdx === 0) return false
@@ -99,8 +104,9 @@ const PermissionGrid: React.FC<PermissionGridProps> = ({
 
   return (
     <>
+      <PermTreeToolbar modules={moduleGroups.map((g) => ({ id: g.moduleId, label: g.moduleLabel }))} view={view} allKeys={allKeys} />
       <div style={{ overflowX: 'auto', border: '1px solid #e8e8e8', borderRadius: 8 }}>
-        <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
+        <table className="perm-grid" style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
           <thead>
             <tr>
               <th
@@ -183,27 +189,24 @@ const PermissionGrid: React.FC<PermissionGridProps> = ({
             </tr>
           </thead>
           <tbody>
-            {moduleGroups.map((group) => (
+            {shown.map(({ g: group, no, nums }) => (
               <React.Fragment key={group.moduleId}>
-                <tr>
-                  <td
-                    colSpan={1 + activeRoles.length * 4}
-                    style={{
-                      padding: '6px 12px',
-                      fontSize: 12,
-                      fontWeight: 500,
-                      color: 'var(--text-accent)',
-                      background: 'var(--bg-accent)',
-                      border: '1px solid #e8e8e8',
-                      position: 'sticky',
-                      left: 0,
-                    }}
-                  >
-                    {group.moduleLabel}
-                  </td>
-                </tr>
-                {group.menus.map((menu, mi) => (
-                  <tr key={menu.id}>
+                <ModuleHeaderRow
+                  label={group.moduleLabel} no={no} colSpan={1 + activeRoles.length * 4}
+                  collapsed={view.isCollapsed(moduleKey(group.moduleId))} onToggle={() => view.toggle(moduleKey(group.moduleId))}
+                />
+                {!view.isCollapsed(moduleKey(group.moduleId)) && group.menus.map((menu, mi) => {
+                  const subCollapsed = !!menu.subGroup && view.isCollapsed(subKey(group.moduleId, menu.subGroup))
+                  return (
+                  <React.Fragment key={menu.id}>
+                    {menu.subGroup && menu.subGroup !== (group.menus[mi - 1]?.subGroup ?? null) && (
+                      <SubGroupHeaderRow
+                        label={menu.subGroup} no={nums.subNo.get(menu.subGroup) ?? ''} colSpan={1 + activeRoles.length * 4}
+                        collapsed={subCollapsed} onToggle={() => view.toggle(subKey(group.moduleId, menu.subGroup!))}
+                      />
+                    )}
+                  {!subCollapsed && (
+                  <tr>
                     <td
                       style={{
                         ...tdBaseStyle,
@@ -212,10 +215,10 @@ const PermissionGrid: React.FC<PermissionGridProps> = ({
                         position: 'sticky',
                         left: 0,
                         zIndex: 1,
-                        paddingLeft: 24,
+                        paddingLeft: menu.subGroup ? 40 : 24,
                       }}
                     >
-                      <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{menu.menu_name}</span>
+                      <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{nums.leafNo.get(menu.id)} {menu.menu_name}</span>
                     </td>
                     {activeRoles.map((role, idx) => (
                       <td
@@ -236,14 +239,18 @@ const PermissionGrid: React.FC<PermissionGridProps> = ({
                       >
                         <PermissionCell
                           perm={getPerm(role.id, menu.id)}
-                          changed={isChanged(role.id, menu.id)}
                           overriddenOffFields={getOverriddenOffFields?.(role.id, menu.id)}
-                          onToggle={(field, value) => onToggle(role.id, menu.id, field, value)}
+                          rowId={role.id}
+                          colId={menu.id}
+                          onToggleAt={onToggle}
                         />
                       </td>
                     ))}
                   </tr>
-                ))}
+                  )}
+                  </React.Fragment>
+                  )
+                })}
               </React.Fragment>
             ))}
           </tbody>

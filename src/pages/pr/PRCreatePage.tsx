@@ -13,7 +13,7 @@ import dayjs from 'dayjs'
 import PageHeader from '@/components/common/PageHeader'
 import PermissionButton from '@/components/common/PermissionButton'
 import PRItemsTable, { type PRItemsTableHandle } from '@/components/common/PRItemsTable'
-import MemoSidebarPanel from '@/pages/pr/components/MemoSidebarPanel'
+import MemoSidebarPanel, { type MemoPDOption } from '@/pages/pr/components/MemoSidebarPanel'
 import PRPrint, { type PRData } from '@/pages/pr/PRPrint'
 import axios from 'axios'
 import { formatApproverOption } from '@/utils/formatApproverOption'
@@ -211,6 +211,10 @@ const PRCreatePage: React.FC = () => {
   // project_code — see MemoSidebarPanel onSelect below), or from loading an
   // existing PR into edit mode (fetchExisting's form.setFieldsValue).
   const projectCode: string | undefined = Form.useWatch('project_code', form)
+
+  // Memo PD reference (create only), picked on the "Production" tab of the Memo Reference panel. A PO made from this PR is
+  // tied to it; when every such PO is received the Memo PD's approver is asked to record Qty ที่เบิกใช้ / Scrap Qty.
+  const [selectedPd, setSelectedPd] = useState<MemoPDOption | null>(null)
 
   // "โครงการ" and "ประเภทการสั่งซื้อ" are fully independent fields — no
   // filtering in either direction. Any project can be selected regardless of
@@ -498,6 +502,7 @@ const PRCreatePage: React.FC = () => {
     // Memo is linked (see the "แผนก" Field above).
     form.setFieldValue('dept_code', undefined)
     setSelectedMemo(memo)
+    setSelectedPd(null) // a PR links either a project Memo or a Memo PD
   }
 
   const confirmDropMemoLines = (proceed: () => void) => {
@@ -596,6 +601,7 @@ const PRCreatePage: React.FC = () => {
         status: isEdit ? 'DRAFT' : (status === 'SUBMIT' ? 'PENDING_APPROVAL' : 'DRAFT'),
         ...(isSending ? { approver_id: Number(approverId) } : {}),
         memo_id: selectedMemo?.id ? Number(selectedMemo.id) : null,
+        ...(!isEdit && selectedPd ? { memo_pd_id: selectedPd.id } : {}),
         lines: lineItems.map((item, i) => ({
           line_no: i + 1,
           mat_code: item.mat_code,
@@ -1085,15 +1091,16 @@ const PRCreatePage: React.FC = () => {
                       fontSize: 13,
                     }}
                   >
-                    {selectedMemo?.memoNo ?? 'คลิกเพื่อเลือก Memo'}
+                    {selectedMemo?.memoNo ?? selectedPd?.memo_pd_no ?? 'คลิกเพื่อเลือก Memo'}
                   </span>
                   <Tooltip title="Clear">
                     <Button
                       size="small"
                       icon={<CloseOutlined />}
-                      disabled={!selectedMemo}
+                      disabled={!selectedMemo && !selectedPd}
                       onClick={(e) => {
                         e.stopPropagation()
+                        if (!selectedMemo && selectedPd) { setSelectedPd(null); return }
                         confirmDropMemoLines(() => {
                           setSelectedMemo(null)
                           form.setFieldValue('memo_id', undefined)
@@ -1415,6 +1422,21 @@ const PRCreatePage: React.FC = () => {
         excludePrId={prId}
         formMemoLineIds={lineItems.filter((l) => l.memo_line_id != null).map((l) => Number(l.memo_line_id))}
         refreshKey={panelRefreshKey}
+        selectedPdId={selectedPd?.id ?? null}
+        onSelectPD={isEdit || prId != null ? undefined : (pd, pdLines) => {
+          const apply = () => {
+            // like picking a Memo: the PR follows the Memo PD's project (and job)
+            setSelectedMemo(null)
+            form.setFieldValue('memo_id', undefined)
+            form.setFieldValue('memo_no_ref', undefined)
+            setSelectedPd(pd)
+            form.setFieldValue('project_code', pd.project_code)
+            if (pd.job_code && !isOhOrderType(form.getFieldValue('order_type'))) form.setFieldValue('job_code', pd.job_code)
+            // the lines ticked in the panel become PR lines (replaces earlier Memo PD lines)
+            itemsTableRef.current?.addPdLines(pdLines.map((l) => ({ mat_code: l.mat_code, mat_name: l.mat_name, qty: l.qty, unit: l.unit })))
+          }
+          if (selectedMemo) confirmDropMemoLines(apply); else apply()
+        }}
         onApply={(memo, memoLines, removeIds) => {
           // Memo-derived lines the user unticked (confirms first if a material/qty was set).
           if (removeIds.length > 0) itemsTableRef.current?.removeMemoLinesByIds(removeIds)

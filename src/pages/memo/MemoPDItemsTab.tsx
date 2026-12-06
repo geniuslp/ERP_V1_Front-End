@@ -1,0 +1,352 @@
+import React, { useMemo, useState } from 'react'
+import { Button, Card, Col, ConfigProvider, Form, Input, InputNumber, Modal, Row, Select, Space, Switch, Table, Tag, Tooltip } from 'antd'
+import { DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import MaterialPickerModal from '@/components/common/MaterialPickerModal'
+
+// DRAFT 1 of tab "รายละเอียดสินค้า" of Memo PD (1.2), built from the owner's sketch. UI only (no API yet).
+// Formulas (owner's numbering: 3 = ปริมาณตามแบบ Net Bom, 7 = Scrap Qty., 5 = % เผื่อ Qty. + Scrap):
+//   % เผื่อ (5)       = (7 - 3) / 3 x 100          (auto, from Scrap Qty. and the Net Bom quantity)
+//   C                 = Net Bom quantity (3)
+//   F (% Scrap จริง)  = (A - C) / A x 100, A = Qty ที่เบิกใช้ (filled later by IC)  (auto)
+
+export type PDItemType = 'METAL' | 'SUPPORT_FITTING'
+
+export interface PDItem {
+  id?: number // server id of a saved item (needed to set the department at approval)
+  key: string
+  item_type: PDItemType // METAL needs blocks 2 + 3; SUPPORT_FITTING has neither
+  mat_code: string
+  mat_name: string
+  qty: number
+  unit: string
+  net_bom?: number
+  net_bom_unit?: string
+  scrap_qty_plan?: number // 7 — Scrap Qty.
+  scrap_pct?: number // 5 — computed = (7 - 3) / 3 x 100
+  dept_code?: string // แผนกที่รับผิดชอบ
+  // filled later by IC (bottom box of the sketch)
+  used_qty?: number // A
+  scrap_qty?: number // B
+  scrap_note?: string
+}
+
+// "แผนกที่รับผิดชอบ": fixed list of production work groups (stored in dept_code, see migration 087)
+export const WORK_GROUPS = [
+  { value: 'CUT_BEND_PUNCH', label: 'งานตัด พับ พันช์' },
+  { value: 'TURN_SAW_DRILL', label: 'งานกลึง เลื่อย เจาะ' },
+  { value: 'ASSEMBLE_WELD_GRIND', label: 'งานประกอบ เชื่อม เจียร์' },
+  { value: 'PAINT', label: 'งานทำสี' },
+  { value: 'ASSEMBLE_TEST', label: 'งานประกอบ ทดสอบ' },
+]
+const NET_BOM_UNITS = [{ value: 'kg', label: 'KG (กิโลกรัม)' }, { value: 'm', label: 'M (เมตร)' }]
+const money = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+
+export const calcScrapPct = (r: Pick<PDItem, 'net_bom' | 'scrap_qty_plan'>): number =>
+  (r.net_bom ?? 0) > 0 ? (((r.scrap_qty_plan || 0) - (r.net_bom ?? 0)) / (r.net_bom ?? 0)) * 100 : 0
+const calcScrapPctActual = (r: PDItem): number | null =>
+  r.used_qty && r.used_qty > 0 ? ((r.used_qty - (r.net_bom ?? 0)) / r.used_qty) * 100 : null
+const isMetalRow = (r: Pick<PDItem, 'item_type'>) => r.item_type !== 'SUPPORT_FITTING'
+const METAL_ONLY_FIELDS = ['net_bom', 'net_bom_unit', 'scrap_qty_plan', 'scrap_pct', 'dept_code', 'used_qty', 'scrap_qty', 'scrap_note'] as const
+
+// Switch like the PR "ตัดสต็อก" one (green / red) with a label on each side: Metal (on, green) | Support Fitting (off, red).
+const TypeToggle: React.FC<{ value?: PDItemType; onChange?: (v: PDItemType) => void; disabled?: boolean }> = ({ value, onChange, disabled }) => {
+  const metal = value !== 'SUPPORT_FITTING'
+  const label = (active: boolean, color: string): React.CSSProperties => ({
+    fontSize: 14, fontWeight: active ? 700 : 400, color: active ? color : '#9ca3af', transition: 'color .2s',
+  })
+  return (
+    <Space size={12} align="center">
+      <span style={label(metal, '#16a34a')}>Metal</span>
+      <Switch
+        checked={metal}
+        disabled={disabled}
+        onChange={(c) => onChange?.(c ? 'METAL' : 'SUPPORT_FITTING')}
+        style={{ backgroundColor: metal ? '#16a34a' : '#dc2626' }}
+      />
+      <span style={label(!metal, '#dc2626')}>Support Fitting</span>
+    </Space>
+  )
+}
+
+const cardStyle: React.CSSProperties = { borderRadius: 12, border: 'none', boxShadow: '0 2px 12px rgba(15,45,94,0.08)' }
+// 3 blocks in the add-item modal, each with its own coloured left edge
+const blockStyle = (color: string): React.CSSProperties => ({
+  borderRadius: 10, border: '1px solid #e5e7eb', borderLeft: `5px solid ${color}`, boxShadow: 'none', marginBottom: 12,
+})
+const BLOCK_MATERIAL = '#2563eb'
+const BLOCK_CALC = '#d97706'
+const BLOCK_IC = '#16a34a'
+// title bar of a block: light tint of the block colour + coloured text
+const blockHead = (color: string, tint: string) => ({ header: { background: tint, color, fontWeight: 600 } })
+const HEAD_MATERIAL = blockHead(BLOCK_MATERIAL, '#dbeafe')
+const HEAD_CALC = blockHead(BLOCK_CALC, '#fef3c7')
+const HEAD_IC = blockHead(BLOCK_IC, '#dcfce7')
+
+interface Props {
+  items: PDItem[]
+  onChange: (items: PDItem[]) => void
+  readOnly?: boolean // document opened for viewing: no add / edit / delete, rows can still be opened
+  deptEditable?: boolean // the approver picks แผนกที่รับผิดชอบ for each Metal row (page 3.2)
+  icEditable?: boolean // the approver records Qty ที่เบิกใช้ / Scrap Qty / note per Metal row once the goods are received
+}
+
+type Mode = 'add' | 'edit' | 'view'
+
+const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnly, deptEditable, icEditable }) => {
+  const [form] = Form.useForm<PDItem>()
+  const [modal, setModal] = useState<{ mode: Mode; key?: string } | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
+
+  const w = Form.useWatch([], form) as Partial<PDItem> | undefined
+  const planPct = calcScrapPct({ net_bom: w?.net_bom ?? 0, scrap_qty_plan: w?.scrap_qty_plan ?? 0 })
+  const net = w?.net_bom ?? 0
+  const isMetal = (w?.item_type ?? 'METAL') === 'METAL'
+  const usedA = w?.used_qty ?? 0
+  const fPct = usedA > 0 ? ((usedA - net) / usedA) * 100 : null
+  const scrapNoteLen = (w?.scrap_note ?? '').length
+  const readOnly = modal?.mode === 'view'
+
+  const open = (mode: Mode, row?: PDItem) => {
+    form.resetFields()
+    form.setFieldsValue(row ?? { item_type: 'METAL', qty: 1, net_bom_unit: 'kg' })
+    setModal({ mode, key: row?.key })
+  }
+
+  // IC fill (block 3) from the view dialog: only the three IC fields of this row change; the page's own save button persists them
+  const icFillable = !!icEditable && readOnly && isMetal
+  const submitIc = () => {
+    const v = form.getFieldsValue(['used_qty', 'scrap_qty', 'scrap_note'])
+    onChange(items.map((x) => (x.key === modal?.key ? { ...x, used_qty: v.used_qty, scrap_qty: v.scrap_qty, scrap_note: v.scrap_note } : x)))
+    setModal(null)
+  }
+
+  const submit = async () => {
+    const v = await form.validateFields()
+    const row: PDItem = { ...v, key: modal?.key ?? `pdi-${Date.now()}-${Math.random()}` }
+    if (row.item_type === 'SUPPORT_FITTING') {
+      // blocks 2 and 3 do not apply: drop whatever was typed before switching the type
+      METAL_ONLY_FIELDS.forEach((f) => { (row as unknown as Record<string, unknown>)[f] = undefined })
+    } else {
+      row.scrap_pct = calcScrapPct(row)
+    }
+    onChange(modal?.mode === 'edit' ? items.map((x) => (x.key === row.key ? row : x)) : [...items, row])
+    setModal(null)
+  }
+
+  // Same item picker as PR (MaterialPickerModal). One row = one material: the picker runs in single-select mode.
+  const handlePick = (materials: any[]) => {
+    setPickerOpen(false)
+    const m = materials[0]
+    if (!m) return
+    const name = [m.mat_name_th, m.spec_description].filter(Boolean).join(' ')
+    form.setFieldsValue({ mat_code: m.mat_code, mat_name: name, unit: m.unit_name ?? form.getFieldValue('unit') ?? '' })
+    form.validateFields(['mat_code', 'mat_name']).catch(() => undefined)
+  }
+
+  const columns = useMemo(() => [
+    {
+      title: 'Action', width: 120, fixed: 'left' as const,
+      render: (_: unknown, r: PDItem) => (
+        <Space size={4}>
+          <Tooltip title="ดู"><Button type="text" icon={<EyeOutlined />} onClick={() => open('view', r)} /></Tooltip>
+          {!docReadOnly && <Tooltip title="แก้ไข"><Button type="text" icon={<EditOutlined />} onClick={() => open('edit', r)} /></Tooltip>}
+          {!docReadOnly && <Tooltip title="ลบ"><Button type="text" danger icon={<DeleteOutlined />} onClick={() => onChange(items.filter((x) => x.key !== r.key))} /></Tooltip>}
+        </Space>
+      ),
+    },
+    { title: 'No.', width: 56, render: (_: unknown, __: PDItem, i: number) => i + 1 },
+    {
+      title: 'ประเภท', dataIndex: 'item_type', width: 130,
+      render: (v: PDItemType) => (v === 'SUPPORT_FITTING' ? <Tag color="purple">Support Fitting</Tag> : <Tag color="blue">Metal</Tag>),
+    },
+    { title: 'MatCode', dataIndex: 'mat_code', width: 130 },
+    { title: 'Description', dataIndex: 'mat_name', ellipsis: true },
+    { title: 'Qty.', dataIndex: 'qty', width: 80, align: 'right' as const, render: (v: number) => v },
+    { title: 'Unit', dataIndex: 'unit', width: 70 },
+    {
+      title: 'Net Bom', width: 110, align: 'right' as const,
+      render: (_: unknown, r: PDItem) => (isMetalRow(r) ? `${r.net_bom ?? 0} ${r.net_bom_unit ?? ''}` : '-'),
+    },
+    {
+      title: 'Scrap Qty.', width: 110, align: 'right' as const,
+      onHeaderCell: () => ({ style: { background: '#bfdbfe' } }),
+      onCell: () => ({ style: { background: '#dbeafe', fontWeight: 600 } }),
+      render: (_: unknown, r: PDItem) => (isMetalRow(r) ? money(r.scrap_qty_plan ?? 0) : '-'),
+    },
+    { title: '% เผื่อ', dataIndex: 'scrap_pct', width: 80, align: 'right' as const, render: (v: number | undefined, r: PDItem) => (isMetalRow(r) ? `${(v ?? 0).toFixed(2)}%` : '-') },
+    {
+      title: 'Qty ที่เบิกใช้', width: 130, align: 'right' as const,
+      render: (_: unknown, r: PDItem) => (icEditable && isMetalRow(r)
+        ? <InputNumber size="small" min={0} precision={2} style={{ width: '100%' }} placeholder="0.00" value={r.used_qty}
+            onChange={(v) => onChange(items.map((x) => (x.key === r.key ? { ...x, used_qty: v ?? undefined } : x)))} />
+        : (r.used_qty != null ? money(r.used_qty) : '-')),
+    },
+    {
+      title: 'Scrap Qty', width: 130, align: 'right' as const,
+      render: (_: unknown, r: PDItem) => (icEditable && isMetalRow(r)
+        ? <InputNumber size="small" min={0} precision={2} style={{ width: '100%' }} placeholder="0.00" value={r.scrap_qty}
+            onChange={(v) => onChange(items.map((x) => (x.key === r.key ? { ...x, scrap_qty: v ?? undefined } : x)))} />
+        : (r.scrap_qty != null ? money(r.scrap_qty) : '-')),
+    },
+    {
+      title: '% Scrap จริง', width: 110, align: 'right' as const,
+      render: (_: unknown, r: PDItem) => { const f = calcScrapPctActual(r); return f == null ? '-' : `${f.toFixed(2)}%` },
+    },
+    ...(icEditable ? [{
+      title: 'หมายเหตุ Scrap', width: 200,
+      render: (_: unknown, r: PDItem) => (isMetalRow(r)
+        ? <Input size="small" maxLength={500} placeholder="หมายเหตุ" value={r.scrap_note}
+            onChange={(e) => onChange(items.map((x) => (x.key === r.key ? { ...x, scrap_note: e.target.value } : x)))} />
+        : '-'),
+    }] : []),
+    {
+      title: 'แผนกที่รับผิดชอบ', dataIndex: 'dept_code', width: 190, ellipsis: true,
+      render: (v: string | undefined, r: PDItem) => {
+        if (deptEditable && isMetalRow(r)) {
+          return (
+            <Select size="small" style={{ width: '100%' }} placeholder="เลือกแผนก" value={v} options={WORK_GROUPS}
+              onChange={(val) => onChange(items.map((x) => (x.key === r.key ? { ...x, dept_code: val } : x)))} />
+          )
+        }
+        return WORK_GROUPS.find((g) => g.value === v)?.label ?? '-'
+      },
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ], [items, docReadOnly, deptEditable, icEditable])
+
+  return (
+    <Card style={cardStyle}>
+      {!docReadOnly && (
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => open('add')}>เพิ่มรายการ</Button>
+        </div>
+      )}
+      <Table size="small" rowKey="key" pagination={false} dataSource={items} columns={columns} scroll={{ x: 1200 }}
+        locale={{ emptyText: 'ยังไม่มีรายการ — กด "เพิ่มรายการ"' }} />
+
+      <Modal
+        open={modal !== null}
+        width={1204}
+        style={{ maxWidth: "95vw" }}
+        destroyOnClose
+        title={modal?.mode === 'view' ? 'ดูรายการ' : modal?.mode === 'edit' ? 'แก้ไขรายการ' : 'เพิ่มรายการ'}
+        onCancel={() => setModal(null)}
+        footer={readOnly
+          ? (icFillable
+            ? <Space><Button type="primary" onClick={submitIc}>ตกลง</Button><Button onClick={() => setModal(null)}>ปิด</Button></Space>
+            : <Button onClick={() => setModal(null)}>ปิด</Button>)
+          : <Space><Button type="primary" onClick={submit}>บันทึก</Button><Button onClick={() => setModal(null)}>ยกเลิก</Button></Space>}
+      >
+        <Form form={form} layout="vertical" disabled={readOnly}
+          onValuesChange={(changed) => {
+            // switching to Support Fitting: whatever was typed in block 2 is dropped
+            if (changed.item_type === 'SUPPORT_FITTING') {
+              form.setFieldsValue({ net_bom: undefined, scrap_qty_plan: undefined, dept_code: undefined })
+              form.setFields([{ name: 'net_bom', errors: [] }, { name: 'scrap_qty_plan', errors: [] }, { name: 'dept_code', errors: [] }])
+            }
+          }}>
+          {/* Metal needs blocks 2 and 3; Support Fitting does not */}
+          <Form.Item name="item_type" label="ประเภทรายการ" style={{ marginBottom: 12 }}>
+            <TypeToggle />
+          </Form.Item>
+          {/* Step: Manual / Search */}
+          <Card size="small" style={blockStyle(BLOCK_MATERIAL)} styles={HEAD_MATERIAL} title="1. ข้อมูลวัสดุ">
+            <Row gutter={12}>
+              <Col span={6}>
+                <Form.Item name="mat_code" label="MatCode" rules={[{ required: true, message: 'กรุณาระบุ MatCode' }]}>
+                  <Input readOnly placeholder="เลือกจาก MatName" />
+                </Form.Item>
+              </Col>
+              <Col span={10}>
+                <Form.Item name="mat_name" label="MatName" rules={[{ required: true, message: 'กรุณาระบุชื่อวัสดุ' }]}>
+                  <Input readOnly allowClear={!readOnly} placeholder="คลิกเพื่อเลือกวัสดุ" style={{ cursor: readOnly ? 'default' : 'pointer' }}
+                    suffix={<SearchOutlined style={{ color: '#9ca3af' }} />}
+                    onClick={() => !readOnly && setPickerOpen(true)}
+                    onChange={(e) => { if (!e.target.value) form.setFieldsValue({ mat_code: '', mat_name: '' }) }} />
+                </Form.Item>
+              </Col>
+              <Col span={4}>
+                <Form.Item name="qty" label="Qty." rules={[{ required: true, message: 'ระบุจำนวน' }]}>
+                  <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={4}>
+                <Form.Item name="unit" label="Unit" rules={[{ required: true, message: 'ระบุหน่วย' }]}>
+                  <Input />
+                </Form.Item>
+              </Col>
+            </Row>
+          </Card>
+
+          {/* Net Bom + auto calc */}
+          {/* Support Fitting: block 2 stays visible but disabled */}
+          <ConfigProvider componentDisabled={!isMetal || readOnly}>
+          <Card size="small" style={{ ...blockStyle(BLOCK_CALC), opacity: isMetal ? 1 : 0.55 }} styles={HEAD_CALC} title="2. Net Bom / Scrap">
+          <Row gutter={12} align="bottom">
+            <Col span={7}>
+              <Form.Item label="ปริมาณตามแบบ Net Bom">
+                <Space.Compact style={{ width: '100%' }}>
+                  <Form.Item name="net_bom" noStyle rules={[{ required: isMetal, type: 'number', min: 0.0001, message: 'ระบุปริมาณ Net Bom' }]}>
+                    <InputNumber min={0} precision={2} style={{ width: '60%' }} />
+                  </Form.Item>
+                  <Form.Item name="net_bom_unit" noStyle>
+                    <Select style={{ width: '40%' }} options={NET_BOM_UNITS} />
+                  </Form.Item>
+                </Space.Compact>
+              </Form.Item>
+            </Col>
+            <Col span={7}>
+              <Form.Item name="scrap_qty_plan" label="Scrap Qty." rules={[{ required: isMetal, message: 'ระบุ Scrap Qty.' }]}>
+                <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+              </Form.Item>
+            </Col>
+            <Col span={5}>
+              <Form.Item label="% เผื่อ Qty. + Scrap (คำนวณอัตโนมัติ)">
+                <Input disabled value={`${planPct.toFixed(2)} %`} style={{ background: '#fef9c3', color: '#111827', fontWeight: 600 }} />
+              </Form.Item>
+            </Col>
+            <Col span={5}>
+              <Form.Item name="dept_code" label="แผนกที่รับผิดชอบ">
+                {/* always disabled: the department is chosen when the document is approved */}
+                <Select disabled style={{ width: '100%' }} placeholder="เลือกตอนอนุมัติ" options={WORK_GROUPS} />
+              </Form.Item>
+            </Col>
+          </Row>
+          </Card>
+          </ConfigProvider>
+
+          {/* Block 3 is recorded only after the goods are received: editable only when the approver is filling it in (icEditable) */}
+          <ConfigProvider componentDisabled={!(icEditable && isMetal && modal?.mode !== 'add')}>
+          <Card size="small" style={{ ...blockStyle(BLOCK_IC), opacity: icEditable && isMetal ? 1 : 0.55 }} styles={HEAD_IC} title="3. บันทึกโดย IC ภายหลัง (บันทึกได้เมื่อรับของเรียบร้อยแล้ว)">
+            <Row gutter={12}>
+              <Col span={8}>
+                <Form.Item name="used_qty" label="Qty. ที่เบิกใช้">
+                  <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item name="scrap_qty" label="Scrap Qty. ที่เกิดจริง">
+                  <InputNumber min={0} precision={2} style={{ width: '100%' }} />
+                </Form.Item>
+              </Col>
+              <Col span={8}>
+                <Form.Item label="% Scrap จริง">
+                  <Input disabled value={fPct == null ? '-' : `${fPct.toFixed(2)} %`} />
+                </Form.Item>
+              </Col>
+            </Row>
+            <Form.Item name="scrap_note" label={<span>หมายเหตุ Scrap <span style={{ color: '#9ca3af' }}>({scrapNoteLen}/500)</span></span>}
+              style={{ marginBottom: 0 }}>
+              <Input.TextArea rows={2} maxLength={500} />
+            </Form.Item>
+          </Card>
+          </ConfigProvider>
+        </Form>
+      </Modal>
+
+      <MaterialPickerModal singleSelect open={pickerOpen} onClose={() => setPickerOpen(false)} onConfirm={handlePick} />
+    </Card>
+  )
+}
+
+export default MemoPDItemsTab

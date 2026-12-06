@@ -7,7 +7,7 @@ import PermissionGrid, { PermissionModuleGroup } from '@/components/permission/P
 import PermissionCell from '@/components/permission/PermissionCell'
 import DepartmentSelect from '@/components/common/DepartmentSelect'
 import { permissionMatrixService } from '@/services/permissionMatrix.service'
-import { leafMenusUnder, topAncestorId } from '@/utils/menuTree'
+import { leafMenusUnder, subGroupPath, topAncestorId } from '@/utils/menuTree'
 import type {
   PermField,
   PermMenu,
@@ -51,6 +51,8 @@ const FIELD_KEY_ROLE: Record<PermField, keyof RoleMenuPermission> = {
   delete: 'can_delete',
 }
 
+import { ModuleHeaderRow, SubGroupHeaderRow, PermTreeToolbar, usePermTreeView, numberModule, moduleKey, subKey } from '@/components/permission/PermTreeParts'
+
 function buildModuleGroups(menus: PermMenu[]): PermissionModuleGroup[] {
   const topLevel = menus.filter((m) => m.parent_id === null).sort((a, b) => a.order - b.order)
   return topLevel.map((top) => {
@@ -60,9 +62,19 @@ function buildModuleGroups(menus: PermMenu[]): PermissionModuleGroup[] {
     return {
       moduleId: top.id,
       moduleLabel: top.menu_name,
-      menus: children.length > 0 ? children : [top],
+      // each leaf also carries the name of its sub-group (sidebar section) so the grids can split the module into sections
+      menus: children.length > 0 ? children.map((c) => ({ ...c, subGroup: subGroupPath(menus, c.id) })) : [top],
     }
   })
+}
+
+/** Numbering + filter + collapse keys for a list of module groups (same for the department and user grids). */
+function useTreeModel<G extends { moduleId: number; menus: Array<{ id: number; subGroup?: string | null }> }>(groups: G[]) {
+  const view = usePermTreeView()
+  const numbered = useMemo(() => groups.map((g, i) => ({ g, no: i + 1, nums: numberModule(i + 1, g.menus) })), [groups])
+  const shown = numbered.filter(({ g }) => view.moduleFilter === undefined || g.moduleId === view.moduleFilter)
+  const allKeys = numbered.flatMap(({ g, nums }) => [moduleKey(g.moduleId), ...Array.from(nums.subNo.keys()).map((k) => subKey(g.moduleId, k))])
+  return { view, shown, allKeys }
 }
 
 const MatrixLegend: React.FC = () => (
@@ -116,6 +128,7 @@ const DeptTab: React.FC<{ token: string }> = ({ token }) => {
     : departments
 
   const moduleGroups = useMemo(() => buildModuleGroups(menus), [menus])
+  const { view, shown, allKeys } = useTreeModel(moduleGroups)
 
   const draftDeptMap = useMemo(() => {
     const map = new Map<string, DeptMenuPermission>()
@@ -267,6 +280,7 @@ const DeptTab: React.FC<{ token: string }> = ({ token }) => {
         </div>
       ) : (
         <>
+          <PermTreeToolbar modules={moduleGroups.map((g) => ({ id: g.moduleId, label: g.moduleLabel }))} view={view} allKeys={allKeys} />
           <div style={{ overflowX: 'auto', border: '1px solid #e8e8e8', borderRadius: 8 }}>
             <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
               <thead>
@@ -302,27 +316,24 @@ const DeptTab: React.FC<{ token: string }> = ({ token }) => {
                 </tr>
               </thead>
               <tbody>
-                {moduleGroups.map((group) => (
+                {shown.map(({ g: group, no, nums }) => (
                   <React.Fragment key={group.moduleId}>
-                    <tr>
-                      <td
-                        colSpan={1 + visibleDepts.length * 4}
-                        style={{
-                          padding: '6px 12px',
-                          fontSize: 12,
-                          fontWeight: 500,
-                          color: 'var(--text-accent)',
-                          background: 'var(--bg-accent)',
-                          border: '1px solid #e8e8e8',
-                          position: 'sticky',
-                          left: 0,
-                        }}
-                      >
-                        {group.moduleLabel}
-                      </td>
-                    </tr>
-                    {group.menus.map((menu, mi) => (
-                      <tr key={menu.id}>
+                    <ModuleHeaderRow
+                      label={group.moduleLabel} no={no} colSpan={1 + visibleDepts.length * 4}
+                      collapsed={view.isCollapsed(moduleKey(group.moduleId))} onToggle={() => view.toggle(moduleKey(group.moduleId))}
+                    />
+                    {!view.isCollapsed(moduleKey(group.moduleId)) && group.menus.map((menu, mi) => {
+                      const subCollapsed = !!menu.subGroup && view.isCollapsed(subKey(group.moduleId, menu.subGroup))
+                      return (
+                      <React.Fragment key={menu.id}>
+                        {menu.subGroup && menu.subGroup !== (group.menus[mi - 1]?.subGroup ?? null) && (
+                          <SubGroupHeaderRow
+                            label={menu.subGroup} no={nums.subNo.get(menu.subGroup) ?? ''} colSpan={1 + visibleDepts.length * 4}
+                            collapsed={subCollapsed} onToggle={() => view.toggle(subKey(group.moduleId, menu.subGroup!))}
+                          />
+                        )}
+                      {!subCollapsed && (
+                      <tr>
                         <td
                           style={{
                             ...tdBaseStyle,
@@ -331,10 +342,10 @@ const DeptTab: React.FC<{ token: string }> = ({ token }) => {
                             position: 'sticky',
                             left: 0,
                             zIndex: 1,
-                            paddingLeft: 24,
+                            paddingLeft: menu.subGroup ? 40 : 24,
                           }}
                         >
-                          <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{menu.menu_name}</span>
+                          <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{nums.leafNo.get(menu.id)} {menu.menu_name}</span>
                         </td>
                         {visibleDepts.map((d) => (
                           <td
@@ -358,7 +369,10 @@ const DeptTab: React.FC<{ token: string }> = ({ token }) => {
                           </td>
                         ))}
                       </tr>
-                    ))}
+                      )}
+                      </React.Fragment>
+                      )
+                    })}
                   </React.Fragment>
                 ))}
               </tbody>
@@ -532,31 +546,41 @@ const RoleTab: React.FC<{ token: string }> = ({ token }) => {
     draftMap[makeRoleKey(roleId, menuId)] ?? emptyRolePerm(roleId, menuId),
   [draftMap])
 
-  const isOverriddenOff = useCallback((roleId: number, menuId: number, field: PermField): boolean => {
-    const role = roles.find((r) => r.id === roleId)
-    if (!role?.dept_code) return false
-    const dp = deptPerms.find((d) => d.dept_code === role.dept_code && d.menu_id === menuId)
-    if (!dp || !dp[FIELD_KEY_DEPT[field]]) return false
-    const draft = getPerm(roleId, menuId)
-    return !draft[FIELD_KEY_ROLE[field]]
-  }, [roles, deptPerms, getPerm])
+  // O(1) lookups: these run for every cell (roles x menus) on every render, so no .find() per call.
+  const roleDeptById = useMemo(() => {
+    const m = new Map<number, string | null>()
+    roles.forEach((r) => m.set(r.id, r.dept_code))
+    return m
+  }, [roles])
 
-  const getOverriddenOffFields = useCallback((roleId: number, menuId: number): Partial<Record<PermField, boolean>> => ({
-    read: isOverriddenOff(roleId, menuId, 'read'),
-    write: isOverriddenOff(roleId, menuId, 'write'),
-    update: isOverriddenOff(roleId, menuId, 'update'),
-    delete: isOverriddenOff(roleId, menuId, 'delete'),
-  }), [isOverriddenOff])
+  const deptPermByKey = useMemo(() => {
+    const m = new Map<string, DeptMenuPermission>()
+    deptPerms.forEach((d) => m.set(`${d.dept_code}|${d.menu_id}`, d))
+    return m
+  }, [deptPerms])
+
+  // one shared object for "nothing overridden" so cells compare equal without allocating
+  const getOverriddenOffFields = useCallback((roleId: number, menuId: number): Partial<Record<PermField, boolean>> | undefined => {
+    const dept = roleDeptById.get(roleId)
+    if (!dept) return undefined
+    const dp = deptPermByKey.get(`${dept}|${menuId}`)
+    if (!dp) return undefined
+    const draft = draftMap[makeRoleKey(roleId, menuId)]
+    const off = (f: PermField) => Boolean(dp[FIELD_KEY_DEPT[f]]) && !(draft && draft[FIELD_KEY_ROLE[f]])
+    return { read: off('read'), write: off('write'), update: off('update'), delete: off('delete') }
+  }, [roleDeptById, deptPermByKey, draftMap])
 
   const isChanged = useCallback((roleId: number, menuId: number): boolean =>
     changedKeySet.has(makeRoleKey(roleId, menuId)),
   [changedKeySet])
 
-  const hasRoleChanges = useCallback(
-    (roleId: number): boolean =>
-      Array.from(changedKeySet).some((key) => key.startsWith(`${roleId}|`)),
-    [changedKeySet],
-  )
+  const changedRoleIds = useMemo(() => {
+    const s = new Set<number>()
+    diffKeys.forEach((k) => s.add(Number(k.split('|')[0])))
+    return s
+  }, [diffKeys])
+
+  const hasRoleChanges = useCallback((roleId: number): boolean => changedRoleIds.has(roleId), [changedRoleIds])
 
   const handleToggle = useCallback((roleId: number, menuId: number, field: PermField, value: boolean) => {
     setDraftMap((prev) => {
@@ -796,6 +820,13 @@ const UserTab: React.FC<{ token: string }> = ({ token }) => {
       }))
   }, [effectivePerms, menus])
 
+  // same sections / numbering / filter as the role and department grids
+  const userGroups = useMemo(() => moduleGroups.map((g) => ({
+    ...g,
+    menus: g.rows.map((r) => ({ id: r.menu_id, subGroup: subGroupPath(menus, r.menu_id) })),
+  })), [moduleGroups, menus])
+  const { view, shown, allKeys } = useTreeModel(userGroups)
+
   const effectivePermsMap = useMemo(() => {
     const map = new Map<number, EffectivePermission>()
     for (const ep of effectivePerms) map.set(ep.menu_id, ep)
@@ -997,6 +1028,7 @@ const UserTab: React.FC<{ token: string }> = ({ token }) => {
             <div style={{ padding: 32, textAlign: 'center', color: 'var(--text-muted)', fontSize: 13 }}>ไม่มีข้อมูลสิทธิ์</div>
           ) : (
             <>
+              <PermTreeToolbar modules={userGroups.map((g) => ({ id: g.moduleId, label: g.moduleLabel }))} view={view} allKeys={allKeys} />
               <div style={{ overflowX: 'auto', border: '1px solid #e8e8e8', borderRadius: 8 }}>
                 <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 760 }}>
                   <thead>
@@ -1030,27 +1062,26 @@ const UserTab: React.FC<{ token: string }> = ({ token }) => {
                     </tr>
                   </thead>
                   <tbody>
-                    {moduleGroups.map((group) => (
+                    {shown.map(({ g: group, no, nums }) => (
                       <React.Fragment key={group.moduleId}>
-                        <tr>
-                          <td
-                            colSpan={13}
-                            style={{
-                              padding: '6px 12px',
-                              fontSize: 12,
-                              fontWeight: 500,
-                              color: 'var(--text-accent)',
-                              background: 'var(--bg-accent)',
-                              border: '1px solid #e8e8e8',
-                              position: 'sticky',
-                              left: 0,
-                            }}
-                          >
-                            {group.moduleLabel}
-                          </td>
-                        </tr>
-                        {group.rows.map((row, mi) => (
-                          <tr key={row.menu_id}>
+                        <ModuleHeaderRow
+                          label={group.moduleLabel} no={no} colSpan={13}
+                          collapsed={view.isCollapsed(moduleKey(group.moduleId))} onToggle={() => view.toggle(moduleKey(group.moduleId))}
+                        />
+                        {!view.isCollapsed(moduleKey(group.moduleId)) && group.rows.map((row, mi) => {
+                          const sub = group.menus[mi].subGroup ?? null
+                          const prevSub = mi > 0 ? group.menus[mi - 1].subGroup ?? null : null
+                          const subCollapsed = !!sub && view.isCollapsed(subKey(group.moduleId, sub))
+                          return (
+                          <React.Fragment key={row.menu_id}>
+                            {sub && sub !== prevSub && (
+                              <SubGroupHeaderRow
+                                label={sub} no={nums.subNo.get(sub) ?? ''} colSpan={13}
+                                collapsed={subCollapsed} onToggle={() => view.toggle(subKey(group.moduleId, sub))}
+                              />
+                            )}
+                          {!subCollapsed && (
+                          <tr>
                             <td
                               style={{
                                 ...tdBaseStyle,
@@ -1059,10 +1090,10 @@ const UserTab: React.FC<{ token: string }> = ({ token }) => {
                                 position: 'sticky',
                                 left: 0,
                                 zIndex: 1,
-                                paddingLeft: 24,
+                                paddingLeft: sub ? 40 : 24,
                               }}
                             >
-                              <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{row.menu_name}</span>
+                              <span style={{ fontSize: 13, color: 'var(--text-primary)' }}>{nums.leafNo.get(row.menu_id)} {row.menu_name}</span>
                             </td>
                             {/* แผนก (readonly) */}
                             <td
@@ -1133,7 +1164,10 @@ const UserTab: React.FC<{ token: string }> = ({ token }) => {
                               />
                             </td>
                           </tr>
-                        ))}
+                          )}
+                          </React.Fragment>
+                          )
+                        })}
                       </React.Fragment>
                     ))}
                   </tbody>
