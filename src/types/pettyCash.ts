@@ -249,6 +249,8 @@ export interface PettyCashListFilter {
   date_to?: string
   // PAID = fully paid; UNPAID = not fully paid yet (incl. partly paid)
   payment_status?: 'PAID' | 'UNPAID'
+  // true = leave out documents already printed on a cover page
+  not_covered?: boolean
   page?: number
   page_size?: number
 }

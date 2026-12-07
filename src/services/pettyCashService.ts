@@ -40,6 +40,16 @@ export const pettyCashService = {
     return res.data?.data ?? { data: [], total: 0, page: 1, page_size: 20, total_pages: 1 }
   },
 
+  // Printed cover pages (ใบปะหน้า): history for reprinting; creating one takes its documents out of the "to print" list.
+  listCovers: async <T>(token: string, params: { project_code?: string; date_from?: string; date_to?: string; page?: number; page_size?: number }): Promise<{ data: T[]; total: number }> => {
+    const res = await axios.get(`${BASE_URL}/petty-cash/covers`, { headers: authHeader(token), params })
+    return res.data?.data ?? { data: [], total: 0 }
+  },
+
+  createCover: async (token: string, pcIds: number[], data: unknown): Promise<void> => {
+    await axios.post(`${BASE_URL}/petty-cash/covers`, { pc_ids: pcIds, data }, { headers: authHeader(token) })
+  },
+
   get: async (token: string, id: number | string): Promise<PettyCashRequisition> => {
     const res = await axios.get(`${BASE_URL}/petty-cash/${id}`, { headers: authHeader(token) })
     return res.data?.data ?? res.data
