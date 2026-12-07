@@ -161,7 +161,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
         setItems((d.items ?? []).map((r: any, i: number) => ({
           id: r.id, key: `pdi-${r.id ?? i}`, item_type: r.item_type, mat_code: r.mat_code, mat_name: r.mat_name, qty: r.qty, unit: r.unit,
           net_bom: r.net_bom ?? undefined, net_bom_unit: r.net_bom_unit ?? undefined, scrap_qty_plan: r.scrap_qty_plan ?? undefined,
-          scrap_pct: r.scrap_pct ?? undefined, dept_code: r.dept_code ?? undefined, used_qty: r.used_qty ?? undefined,
+          full_weight: r.full_weight ?? undefined, full_weight_unit: r.full_weight_unit ?? undefined, scrap_pct: r.scrap_pct ?? undefined, dept_code: r.dept_code ?? undefined, used_qty: r.used_qty ?? undefined,
           scrap_qty: r.scrap_qty ?? undefined, scrap_note: r.scrap_note ?? undefined,
         })))
         setExisting(d.attachments ?? [])
@@ -188,6 +188,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       items: items.map((r) => ({
         item_type: r.item_type, mat_code: r.mat_code, mat_name: r.mat_name, qty: r.qty, unit: r.unit,
         net_bom: r.net_bom ?? null, net_bom_unit: r.net_bom_unit ?? null, scrap_qty_plan: r.scrap_qty_plan ?? null,
+        full_weight: r.full_weight ?? null, full_weight_unit: r.full_weight_unit ?? null,
         dept_code: r.dept_code ?? null, used_qty: r.used_qty ?? null, scrap_qty: r.scrap_qty ?? null, scrap_note: r.scrap_note ?? null,
       })),
     }
@@ -398,7 +399,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           netBomUnit: metal ? (r.net_bom_unit ?? '').toUpperCase() : '',
           qty: num(r.qty),
           unit: r.unit,
-          scrapPct: metal ? `${calcScrapPct({ net_bom: r.net_bom, scrap_qty_plan: r.scrap_qty_plan }).toFixed(2)}%` : '',
+          scrapPct: metal ? `${calcScrapPct(r).toFixed(2)}%` : '',
           dept: metal ? (WORK_GROUPS.find((g) => g.value === r.dept_code)?.label ?? '') : '',
         }
       }),
