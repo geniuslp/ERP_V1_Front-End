@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  Modal, Form, Input, InputNumber, Select, Switch, DatePicker, AutoComplete, Button, Row, Col, Space, Tooltip, Spin, message,
-  Checkbox,
+  Modal, Form, Input, InputNumber, Select, Switch, DatePicker, AutoComplete, Button, Row, Col, Space, Tooltip, Spin, message, Checkbox,
 } from 'antd'
 import { SearchOutlined, CloseOutlined } from '@ant-design/icons'
 import axios from 'axios'
@@ -61,7 +60,7 @@ const StockModeChoice: React.FC<{ value?: PettyCashStockMode | null; onChange?: 
   <Space size={24}>
     {(['ISSUE', 'STOCK_IN'] as PettyCashStockMode[]).map((m) => (
       <Checkbox key={m} checked={value === m} disabled={disabled} onChange={(e) => onChange?.(e.target.checked ? m : null)}>
-        {PC_STOCK_MODE_LABEL[m]}
+        <span style={panelTitleStyle}>{PC_STOCK_MODE_LABEL[m]}</span>
       </Checkbox>
     ))}
   </Space>
@@ -600,24 +599,28 @@ const PettyCashLineModal: React.FC<Props> = ({
             (that overflow was what produced the horizontal scrollbar). */}
         <div style={{ paddingInline: 8, boxSizing: 'border-box', minWidth: 0 }}>
         {/* ตัดเบิก / เข้าคลัง — exactly one is required; เข้าคลัง also needs a MatCode (stock is kept per material). */}
-        <Form.Item
-          name="stock_mode"
-          label="ประเภทรายการ"
-          required
-          dependencies={['mat_code']}
-          extra={stockMode ? STOCK_MODE_HELP[stockMode as PettyCashStockMode] : undefined}
-          rules={[
-            ({ getFieldValue }) => ({
-              validator: (_, v) => {
-                if (v !== 'ISSUE' && v !== 'STOCK_IN') return Promise.reject(new Error('กรุณาเลือกตัดเบิกหรือเข้าคลัง'))
-                if (v === 'STOCK_IN' && !getFieldValue('mat_code')) return Promise.reject(new Error('เข้าคลังต้องระบุรหัสวัสดุ (MatCode)'))
-                return Promise.resolve()
-              },
-            }),
-          ]}
-        >
-          <StockModeChoice disabled={isView} />
-        </Form.Item>
+        <div style={{ ...panelStyle, background: '#dbeafe', border: '1px solid #93c5fd' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <span style={panelTitleStyle}><span style={{ color: '#dc2626' }}>* </span>ประเภทรายการ</span>
+            <Form.Item
+              name="stock_mode"
+              style={{ marginBottom: 0 }}
+              dependencies={['mat_code']}
+              extra={stockMode ? STOCK_MODE_HELP[stockMode as PettyCashStockMode] : undefined}
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator: (_, v) => {
+                    if (v !== 'ISSUE' && v !== 'STOCK_IN') return Promise.reject(new Error('กรุณาเลือกตัดเบิกหรือเข้าคลัง'))
+                    if (v === 'STOCK_IN' && !getFieldValue('mat_code')) return Promise.reject(new Error('เข้าคลังต้องระบุรหัสวัสดุ (MatCode)'))
+                    return Promise.resolve()
+                  },
+                }),
+              ]}
+            >
+              <StockModeChoice disabled={isView} />
+            </Form.Item>
+          </div>
+        </div>
         {/* Section 1 */}
         <Row gutter={16}>
           <Col xs={24} lg={6} style={{ minWidth: 0 }}>

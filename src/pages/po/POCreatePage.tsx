@@ -953,16 +953,6 @@ const POCreatePage: React.FC = () => {
       return
     }
 
-    // PR Order's "required when order_type is cost" rule used to live on the
-    // now-removed `prOrder` Select's Form.Item — the sidebar trigger chip
-    // isn't a bound form field, so this check is now manual, keyed on
-    // selectedPrId (the actual source of truth `pr_id` is built from below).
-    if (orderType === 'cost' && !selectedPrId) {
-      message.error('กรุณาเลือก PR Order เมื่อประเภทการสั่งซื้อเป็นโครงการ (Cost)')
-      submittingRef.current = false
-      return
-    }
-
     try {
       await form.validateFields()
     } catch (err: any) {
@@ -1404,16 +1394,16 @@ const POCreatePage: React.FC = () => {
                         <Form.Item
                           label={<span style={labelStyle}>โครงการ</span>}
                           name="project_code"
-                          // Required only for the no-PR flow when order_type is
-                          // 'stock' — the backend derives warehouse_code from this
-                          // project and rejects a client-sent warehouse_code, so a
-                          // stock-type no-PR PO can't be created without one. A
-                          // PR-linked PO's project comes from (and is locked to)
-                          // the linked PR instead, so this rule is skipped there.
+                          // Required for the no-PR flow when order_type is 'stock'
+                          // (the backend derives warehouse_code from this project) or
+                          // 'cost' (IC receives into this project). A PR-linked PO's
+                          // project comes from (and is locked to) the linked PR.
                           rules={
                             orderType === 'stock' && !selectedPrId
                               ? [{ required: true, message: 'กรุณาเลือกโครงการ (จำเป็นสำหรับประเภทการสั่งซื้อคลังสินค้า)' }]
-                              : []
+                              : orderType === 'cost' && !selectedPrId
+                                ? [{ required: true, message: 'กรุณาเลือกโครงการ (จำเป็นสำหรับประเภทการสั่งซื้อโครงการ)' }]
+                                : []
                           }
                         >
                           <Select
