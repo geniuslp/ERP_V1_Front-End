@@ -187,7 +187,7 @@ const ERPIssueListPage: React.FC<Props> = ({ admin = false }) => {
           columns={columns}
           dataSource={shown}
           scroll={{ x: admin ? 1250 : 1100 }}
-          pagination={{ pageSize: 20, showTotal: (t) => `ทั้งหมด ${t} รายการ` }}
+          pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 20, showTotal: (t) => `ทั้งหมด ${t} รายการ` }}
           onRow={(r) => ({ style: { cursor: 'pointer' }, onClick: () => navigate(detailPath(r)) })}
         />
       </Card>

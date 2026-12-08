@@ -1065,6 +1065,7 @@ const SupplierPage: React.FC = () => {
             size="small"
             scroll={{ x: 1048 }}
             pagination={{
+              pageSizeOptions: ['10', '20', '50'],
               current: currentPage,
               pageSize,
               showTotal: (t) => `ทั้งหมด ${t} รายการ`,

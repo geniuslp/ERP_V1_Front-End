@@ -231,7 +231,7 @@ const DepartmentMasterPage: React.FC = () => {
           loading={loading}
           columns={columns}
           dataSource={filtered}
-          pagination={{ pageSize: 20, showTotal: (t) => `ทั้งหมด ${t} รายการ` }}
+          pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 20, showTotal: (t) => `ทั้งหมด ${t} รายการ` }}
         />
         )}
       </Card>

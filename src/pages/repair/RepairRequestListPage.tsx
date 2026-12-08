@@ -111,6 +111,7 @@ const RepairRequestListPage: React.FC = () => {
           onRow={(r) => ({ onClick: () => navigate(`/repair/requests/${r.id}`), style: { cursor: 'pointer' } })}
           locale={{ emptyText: 'ยังไม่มีใบแจ้งซ่อม' }}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page, pageSize, total, showSizeChanger: true,
             showTotal: (t) => `ทั้งหมด ${t} รายการ`,
             onChange: (p, ps) => { setPage(p); setPageSize(ps) },

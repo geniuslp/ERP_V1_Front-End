@@ -9,8 +9,9 @@ import axios from 'axios'
 import dayjs, { type Dayjs } from 'dayjs'
 import PageHeader from '@/components/common/PageHeader'
 import PanelTabs from '@/components/common/PanelTabs'
-import MemoPDItemsTab, { type PDItem, WORK_GROUPS, calcScrapPct } from './MemoPDItemsTab'
-import MemoPDPrint, { type MemoPDPrintData } from './MemoPDPrint'
+import MemoPDItemsTab, { type PDItem, WORK_GROUPS, calcScrapPct, calcScrapPctActual } from './MemoPDItemsTab'
+import MemoPrint, { type MemoData } from './MemoPrint'
+import MemoPDCheckPrint, { type MemoPDCheckData } from './MemoPDCheckPrint'
 import { useProjectOptions } from '@/hooks/useProjectOptions'
 import { formatApproverOption } from '@/utils/formatApproverOption'
 import { useAppSelector } from '@/store'
@@ -67,6 +68,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   const currentUser = useAppSelector((s) => s.auth.user)
   const [tab, setTab] = useState('general')
   const [items, setItems] = useState<PDItem[]>([])
+  const [savedItems, setSavedItems] = useState<PDItem[]>([]) // as stored on the server: source of the check print
   const [files, setFiles] = useState<AttachedFile[]>([])
   const [isDragging, setIsDragging] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -92,8 +94,10 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   const [docId, setDocId] = useState<number | null>(null) // set after the first save: later saves are PUT
   const [docNo, setDocNo] = useState('')
   const [saving, setSaving] = useState(false)
-  const [printMeta, setPrintMeta] = useState<{ preparedBy: string; approverName: string; createdAt: string; approvedAt: string }>({ preparedBy: '', approverName: '', createdAt: '', approvedAt: '' })
-  const [printData, setPrintData] = useState<MemoPDPrintData | null>(null)
+  const [printMeta, setPrintMeta] = useState({ preparedBy: '', preparedById: '', approverName: '', approverId: '', createdAt: '', approvedAt: '' })
+  const [printData, setPrintData] = useState<MemoData | null>(null)
+  const [printPickOpen, setPrintPickOpen] = useState(false)
+  const [checkPrintData, setCheckPrintData] = useState<MemoPDCheckData | null>(null)
 
   const watchedProject: string | undefined = Form.useWatch('project_code', form)
   const { options: projects, projects: projectRows, loading: projectsLoading } = useProjectOptions({ scope: 'related' }, watchedProject)
@@ -148,6 +152,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
         setRejectReason(d.reject_reason ?? null)
         setPrintMeta({
           preparedBy: d.requested_by_name ?? '', approverName: d.approver_name ?? '',
+          preparedById: d.requested_by_username ?? '', approverId: d.approver_username ?? '',
           createdAt: d.created_at ? dayjs(d.created_at).format('DD/MM/YYYY') : '',
           approvedAt: d.status === 'APPROVED' && d.approved_at ? dayjs(d.approved_at).format('DD/MM/YYYY') : '',
         })
@@ -158,12 +163,16 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           site_delivery_date: d.site_delivery_date ? dayjs(d.site_delivery_date) : undefined,
           approver_id: d.approver_id ?? undefined, remark: d.remark ?? undefined,
         })
-        setItems((d.items ?? []).map((r: any, i: number) => ({
+        const loaded: PDItem[] = (d.items ?? []).map((r: any, i: number) => ({
           id: r.id, key: `pdi-${r.id ?? i}`, item_type: r.item_type, mat_code: r.mat_code, mat_name: r.mat_name, qty: r.qty, unit: r.unit,
-          net_bom: r.net_bom ?? undefined, net_bom_unit: r.net_bom_unit ?? undefined, scrap_qty_plan: r.scrap_qty_plan ?? undefined,
+          net_bom: r.net_bom ?? undefined, net_bom_unit: r.net_bom_unit ?? undefined, scrap_qty_plan: r.scrap_qty_plan ?? undefined, scrap_qty_plan_unit: r.scrap_qty_plan_unit ?? undefined,
           full_weight: r.full_weight ?? undefined, full_weight_unit: r.full_weight_unit ?? undefined, scrap_pct: r.scrap_pct ?? undefined, dept_code: r.dept_code ?? undefined, used_qty: r.used_qty ?? undefined,
           scrap_qty: r.scrap_qty ?? undefined, scrap_note: r.scrap_note ?? undefined,
-        })))
+          used_qty_unit: r.used_qty_unit ?? undefined, scrap_qty_unit: r.scrap_qty_unit ?? undefined,
+          scrap_actual_unit: r.scrap_actual_unit ?? undefined,
+        }))
+        setItems(loaded)
+        setSavedItems(loaded)
         setExisting(d.attachments ?? [])
         setRemoveIds([])
       })
@@ -187,7 +196,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       remove_attachment_ids: removeIds,
       items: items.map((r) => ({
         item_type: r.item_type, mat_code: r.mat_code, mat_name: r.mat_name, qty: r.qty, unit: r.unit,
-        net_bom: r.net_bom ?? null, net_bom_unit: r.net_bom_unit ?? null, scrap_qty_plan: r.scrap_qty_plan ?? null,
+        net_bom: r.net_bom ?? null, net_bom_unit: r.net_bom_unit ?? null, scrap_qty_plan: r.scrap_qty_plan ?? null, scrap_qty_plan_unit: r.scrap_qty_plan_unit ?? null,
         full_weight: r.full_weight ?? null, full_weight_unit: r.full_weight_unit ?? null,
         dept_code: r.dept_code ?? null, used_qty: r.used_qty ?? null, scrap_qty: r.scrap_qty ?? null, scrap_note: r.scrap_note ?? null,
       })),
@@ -369,43 +378,80 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
     </Card>
   )
 
-  // Print: built from the current form + items so it matches what is on screen (a saved document is needed for the number)
+  // Print: the same document as the normal Memo (MemoPrint), filled from the current form + items so it matches what is on
+  // screen (a saved document is needed for the number). Memo PD has no สถานที่ส่งของ / หน่วยงาน, so those stay blank.
   const handlePrint = () => {
     const v = form.getFieldsValue()
-    const num = (n?: number | null) => (n == null ? '' : n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))
     const fmtDate = (d?: Dayjs | null) => (d ? d.format('DD/MM/YYYY') : '')
     const prow = projectRows.find((r) => r.project_code === v.project_code)
     const projectName = v.project_code ? (prow?.project_name ? `${v.project_code} — ${prow.project_name}` : v.project_code) : ''
     const jobCode: string | undefined = v.job_code
+    const approved = !!printMeta.approvedAt
+    const approverName = approved ? printMeta.approverName || approvers.find((a) => a.value === v.approver_id)?.label || '' : ''
     setPrintData({
       memoNo: docNo,
+      department: '',
       projectName,
-      systemLabel: jobCode ? (jobNames[jobCode] ? `${jobCode} — ${jobNames[jobCode]}` : jobCode) : '',
+      jobLabel: jobCode ? (jobNames[jobCode] ? `${jobCode} — ${jobNames[jobCode]}` : jobCode) : '',
+      requestedBy: v.delivery_place || printMeta.preparedById || currentUser?.username || '', // delivery_place holds ผู้ขอผลิตชิ้นงาน
+      note: v.remark ?? '',
+      siteDeliveryDate: fmtDate(v.site_delivery_date),
+      deliveryLocation: '',
+      createdAt: printMeta.createdAt || dayjs().format('DD/MM/YYYY'),
+      approverName: approved ? printMeta.approverId || approverName : '',
+      approvalSignature: approved ? { fullName: approverName, signatureDataUrl: '', approvedAt: printMeta.approvedAt } : null,
+      status: docStatus || 'DRAFT',
+      items: items.map((r, i) => ({ no: String(i + 1), desc: r.mat_name, qty: r.qty, unit: r.unit })),
+    })
+  }
+  // second print "สำหรับตรวจสอบ" (A4 landscape): adds the Net Bom / department / IC columns. Allowed only once block 3 is
+  // SAVED for every Metal row (Qty ที่เบิกใช้ + Scrap Qty; the note is optional; Support Fitting has no block 3).
+  const icComplete = docStatus === 'APPROVED'
+    && savedItems.filter((r) => r.item_type !== 'SUPPORT_FITTING').every((r) => r.used_qty != null && r.scrap_qty != null)
+  const handleCheckPrint = () => {
+    const v = form.getFieldsValue()
+    const fmtDate = (d?: Dayjs | null) => (d ? d.format('DD/MM/YYYY') : '')
+    const num = (n?: number | null, min = 0) => (n == null ? '' : n.toLocaleString('th-TH', { minimumFractionDigits: min, maximumFractionDigits: 4 }))
+    const prow = projectRows.find((r) => r.project_code === v.project_code)
+    const jobCode: string | undefined = v.job_code
+    const approved = !!printMeta.approvedAt
+    setCheckPrintData({
+      memoNo: docNo,
+      projectName: v.project_code ? (prow?.project_name ? `${v.project_code} — ${prow.project_name}` : v.project_code) : '',
+      jobLabel: jobCode ? (jobNames[jobCode] ? `${jobCode} — ${jobNames[jobCode]}` : jobCode) : '',
       needDate: fmtDate(v.need_date),
       siteDeliveryDate: fmtDate(v.site_delivery_date),
       note: v.remark ?? '',
-      requesterName: v.delivery_place ?? '',
+      requesterName: v.delivery_place ?? '', // delivery_place holds ผู้ขอผลิตชิ้นงาน
       preparedBy: printMeta.preparedBy || requesterName,
-      approverName: printMeta.approverName || approvers.find((a) => a.value === v.approver_id)?.label || '',
+      preparedById: printMeta.preparedById || currentUser?.username || '',
+      approverName: approved ? printMeta.approverName || approvers.find((a) => a.value === v.approver_id)?.label || '' : '',
+      approverId: approved ? printMeta.approverId : '',
       createdAt: printMeta.createdAt || dayjs().format('DD/MM/YYYY'),
       approvedAt: printMeta.approvedAt,
       status: docStatus || 'DRAFT',
-      items: items.map((r, i) => {
+      items: savedItems.map((r, i) => {
         const metal = r.item_type !== 'SUPPORT_FITTING'
+        const actual = metal ? calcScrapPctActual(r) : null
         return {
-          no: String(i + 1),
+          no: i + 1,
           desc: r.mat_name,
-          netBom: metal ? num(r.net_bom) : '',
-          netBomUnit: metal ? (r.net_bom_unit ?? '').toUpperCase() : '',
           qty: num(r.qty),
           unit: r.unit,
+          netBom: metal ? num(r.net_bom) : '',
+          netBomUnit: metal && r.net_bom != null ? r.net_bom_unit ?? '' : '',
+          dept: WORK_GROUPS.find((g) => g.value === r.dept_code)?.label ?? '',
           scrapPct: metal ? `${calcScrapPct(r).toFixed(2)}%` : '',
-          dept: metal ? (WORK_GROUPS.find((g) => g.value === r.dept_code)?.label ?? '') : '',
+          usedQty: metal && r.used_qty != null ? `${num(r.used_qty, 2)} ${r.used_qty_unit ?? ''}`.trim() : '',
+          scrapQty: metal && r.scrap_qty != null ? `${num(r.scrap_qty, 2)} ${r.scrap_qty_unit ?? ''}`.trim() : '',
+          scrapActual: actual == null ? '' : `${actual.toFixed(2)}%`,
         }
       }),
     })
   }
-  const printButton = docId ? <Button icon={<PrinterOutlined />} onClick={handlePrint}>พิมพ์</Button> : null
+  // one "พิมพ์" button on the tab row (right); the sheet is picked in a popup
+  const printButton = docId ? <Button icon={<PrinterOutlined />} onClick={() => setPrintPickOpen(true)}>พิมพ์</Button> : null
+  const pickPrint = (print: () => void) => { setPrintPickOpen(false); print() }
   // Action bar lives on tab 2 only (same look/size/labels as the Memo create page: white bar, default-size buttons).
   const actionBar = (
     <div style={{
@@ -413,7 +459,6 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       background: '#fff', borderRadius: 12, boxShadow: '0 2px 12px rgba(15,45,94,0.08)', border: 'none',
     }}>
       <Space>
-        {printButton}
         <Button icon={<CloseOutlined />} onClick={() => (routeId ? navigate('/memo-pd') : navigate(-1))}>ยกเลิก</Button>
         {/* once it has left DRAFT (pending / rejected) there is no draft to save: only the normal save, status is kept */}
         {(!docStatus || docStatus === 'DRAFT') && (
@@ -463,8 +508,11 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       const res = await axios.put(`${BASE_URL}/memo-pd/${routeId}/ic-record`, {
         items: items.filter((r) => r.id && r.item_type !== 'SUPPORT_FITTING').map((r) => ({
           id: r.id, used_qty: r.used_qty ?? null, scrap_qty: r.scrap_qty ?? null, scrap_note: r.scrap_note ?? null,
+          used_qty_unit: r.used_qty_unit ?? r.net_bom_unit ?? null, scrap_qty_unit: r.scrap_qty_unit ?? r.net_bom_unit ?? null,
+          scrap_actual_unit: r.scrap_actual_unit ?? r.net_bom_unit ?? null,
         })),
       }, { headers })
+      setSavedItems(items.map((r) => ({ ...r, used_qty_unit: r.used_qty_unit ?? r.net_bom_unit, scrap_qty_unit: r.scrap_qty_unit ?? r.net_bom_unit })))
       message.success(res.data?.message ?? 'บันทึกเรียบร้อย')
     } catch (err: any) {
       message.error(err?.response?.data?.error || err?.response?.data?.message || err?.message || 'บันทึกไม่สำเร็จ')
@@ -475,7 +523,6 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   const viewBar = (
     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 24, padding: '16px 24px', background: '#fff', borderRadius: 12, boxShadow: '0 2px 12px rgba(15,45,94,0.08)' }}>
       <Space>
-        {printButton}
         <Button icon={<CloseOutlined />} onClick={() => navigate(backUrl)}>ปิด</Button>
         {canFillIc && (
           <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={saveIc}>บันทึกข้อมูลการเบิกใช้</Button>
@@ -508,12 +555,23 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
         <Alert type="error" showIcon style={{ marginBottom: 12 }} message="เอกสารนี้ไม่ได้รับการอนุมัติ" description={rejectReason ? `เหตุผล: ${rejectReason}` : undefined} />
       )}
       <Form form={form} layout="vertical" disabled={viewOnly || loading}>
-        <PanelTabs activeKey={tab} onChange={setTab} items={[
+        <PanelTabs activeKey={tab} onChange={setTab}
+          // usable in view mode too, so it ignores the form-level disable
+          tabBarExtraContent={printButton ? { right: <ConfigProvider componentDisabled={false}><div style={{ paddingBottom: 6, marginRight: 36 }}>{printButton}</div></ConfigProvider> } : undefined}
+          items={[
           { key: 'general', label: 'ข้อมูลทั่วไป', children: <>{generalTab}{attachCard}</>, forceRender: true },
           { key: 'items', label: 'รายละเอียดสินค้า', children: itemsTab, forceRender: true },
         ]} />
       </Form>
-      {printData && <MemoPDPrint data={printData} onReady={() => { window.print(); setPrintData(null) }} />}
+      {printData && <MemoPrint data={printData} onReady={() => { window.print(); setPrintData(null) }} />}
+      {checkPrintData && <MemoPDCheckPrint data={checkPrintData} onReady={() => { window.print(); setCheckPrintData(null) }} />}
+      <Modal open={printPickOpen} title="เลือกใบที่ต้องการพิมพ์" footer={null} width={420} onCancel={() => setPrintPickOpen(false)}>
+        <Space direction="vertical" size={12} style={{ width: '100%', marginTop: 8 }}>
+          <Button block size="large" icon={<PrinterOutlined />} onClick={() => pickPrint(handlePrint)}>ใบ Memo PD</Button>
+          <Button block size="large" icon={<PrinterOutlined />} disabled={!icComplete} onClick={() => pickPrint(handleCheckPrint)}>ใบสำหรับตรวจสอบ</Button>
+          {!icComplete && <span style={{ fontSize: 12, color: '#6b7280' }}>ใบสำหรับตรวจสอบพิมพ์ได้เมื่อบันทึกส่วนที่ 3 (IC) ครบแล้ว</span>}
+        </Space>
+      </Modal>
       <Modal open={rejectOpen} title="ไม่อนุมัติใบบันทึก Memo PD" okText="ยืนยันไม่อนุมัติ" cancelText="ยกเลิก" okButtonProps={{ danger: true }}
         confirmLoading={saving} onCancel={() => setRejectOpen(false)} onOk={() => decide('reject')}>
         <Input.TextArea rows={4} maxLength={500} showCount value={rejectText} onChange={(e) => setRejectText(e.target.value)} placeholder="ระบุเหตุผลที่ไม่อนุมัติ (จำเป็น)" />

@@ -378,6 +378,7 @@ const PRReducePage: React.FC = () => {
           rowClassName={(r) => (r.id === selectedPr?.id ? 'ant-table-row-selected' : '')}
           onRow={(r) => ({ onClick: () => selectPr(r), style: { cursor: 'pointer' } })}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page,
             pageSize,
             total,

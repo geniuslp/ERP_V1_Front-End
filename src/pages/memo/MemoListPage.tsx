@@ -515,7 +515,8 @@ const MemoListPage: React.FC = () => {
           scroll={{ x: 1700 }}
           rowClassName={(record) => getRowClassName(record)}
           pagination={{
-            pageSize: 10,
+            pageSizeOptions: ['10', '20', '50'],
+            defaultPageSize: 10,
             showSizeChanger: true,
             showTotal: (total) => `ทั้งหมด ${total} รายการ`,
           }}

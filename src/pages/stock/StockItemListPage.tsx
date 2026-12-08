@@ -466,7 +466,7 @@ const StockItemListPage: React.FC = () => {
             columns={columns}
             dataSource={data}
             rowSelection={{ selectedRowKeys, onChange: setSelectedRowKeys }}
-            pagination={{ pageSize: 20, showTotal: (t) => `Total ${t} items` }}
+            pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 20, showTotal: (t) => `Total ${t} items` }}
             locale={{ emptyText: 'No items found' }}
           />
         )}

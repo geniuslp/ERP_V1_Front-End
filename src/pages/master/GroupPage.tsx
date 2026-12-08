@@ -236,7 +236,7 @@ const GroupPage: React.FC = () => {
       <Card style={{ borderRadius: 12, border: 'none', boxShadow: '0 2px 12px rgba(15,45,94,0.08)' }}>
         <Table
           dataSource={data} columns={columns} size="small"
-          pagination={{ pageSize: 10 }} rowKey="key" loading={loading}
+          pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 10 }} rowKey="key" loading={loading}
         />
       </Card>
 

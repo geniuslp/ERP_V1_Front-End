@@ -229,7 +229,7 @@ const AssetBulkImportModal: React.FC<Props> = ({ open, onClose, onDone, accessTo
         rowKey="row_no"
         columns={columns}
         dataSource={rows}
-        pagination={{ pageSize: 50, hideOnSinglePage: true }}
+        pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 50, hideOnSinglePage: true }}
         scroll={{ x: 900, y: 360 }}
         locale={{ emptyText: 'เลือกไฟล์ Excel เพื่อดูตัวอย่างก่อนนำเข้า' }}
         onRow={(r) => ({ style: errorRows.has(r.row_no) ? { background: '#fef2f2' } : undefined })}

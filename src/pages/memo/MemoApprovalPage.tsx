@@ -323,7 +323,7 @@ const MemoApprovalPage: React.FC = () => {
             loading={loading}
             columns={columns}
             dataSource={data}
-            pagination={{ pageSize: 10, showTotal: (t) => `Total ${t} items` }}
+            pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 10, showTotal: (t) => `Total ${t} items` }}
             locale={{ emptyText: APPROVAL_EMPTY_TEXT }}
             scroll={{ x: 1100 }}
           />

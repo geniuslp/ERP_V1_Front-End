@@ -176,6 +176,7 @@ const PettyCashCoverPage: React.FC = () => {
               }),
           }}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page, pageSize, total, showSizeChanger: true,
             onChange: (p, ps) => { setPage(p); setPageSize(ps) },
           }}

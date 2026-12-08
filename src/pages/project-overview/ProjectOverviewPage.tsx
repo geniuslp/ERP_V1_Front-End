@@ -678,7 +678,7 @@ const ProjectOverviewPage: React.FC = () => {
             pageSize,
             total,
             showSizeChanger: true,
-            pageSizeOptions: [20, 50, 100, 200],
+            pageSizeOptions: ['10', '20', '50'],
             showTotal: (t) => `ทั้งหมด ${t} โครงการ`,
             onChange: (p, ps) => {
               setPage(p)

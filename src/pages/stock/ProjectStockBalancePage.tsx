@@ -81,7 +81,7 @@ const ProjectStockBalancePage: React.FC = () => {
           loading={loading}
           columns={columns}
           dataSource={data}
-          pagination={{ pageSize: 20 }}
+          pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 20 }}
           locale={{ emptyText: 'ไม่พบยอดคงเหลือที่โครงการ' }}
         />
       </Card>

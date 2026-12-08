@@ -171,7 +171,7 @@ const POCostBudgetPage: React.FC = () => {
           columns={projectColumns}
           dataSource={projects}
           size="middle"
-          pagination={{ pageSize: 10, showTotal: (t) => `ทั้งหมด ${t} โครงการ` }}
+          pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 10, showTotal: (t) => `ทั้งหมด ${t} โครงการ` }}
           locale={{ emptyText: 'ไม่พบข้อมูลโครงการ' }}
           scroll={{ x: 'max-content' }}
           onRow={(r) => ({ onClick: () => setSelected(r), style: { cursor: 'pointer' } })}

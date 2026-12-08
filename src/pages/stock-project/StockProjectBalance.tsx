@@ -159,6 +159,7 @@ const StockProjectBalance: React.FC<Props> = ({ projectCode }) => {
         columns={columns}
         dataSource={rows}
         pagination={{
+          pageSizeOptions: ['10', '20', '50'],
           current: page, pageSize, total,
           showTotal: (t) => `ทั้งหมด ${t} รายการ`,
           onChange: (p, ps) => { setPage(p); setPageSize(ps) },

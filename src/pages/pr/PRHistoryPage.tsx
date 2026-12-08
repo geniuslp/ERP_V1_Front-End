@@ -126,6 +126,8 @@ interface PRItem {
   jobCode: string | null
   memoId: number | string | null
   memoNo: string | null
+  memoPdId: number | null
+  memoPdNo: string | null
   // GET /pr's po_conversion_status — same field PRStatusPage.tsx already reads
   // ('FULLY_CONVERTED' | 'PARTIALLY_CONVERTED' | 'NOT_CONVERTED') — used to gate
   // the green tint so COMPLETED/FULFILLED only tints green once every line has
@@ -224,6 +226,8 @@ const PRHistoryPage: React.FC = () => {
         jobCode:      r.job_code       ?? null,
         memoId:       r.memo_id        ?? null,
         memoNo:       r.memo_no        ?? null,
+        memoPdId:     r.memo_pd_id     ?? null,
+        memoPdNo:     r.memo_pd_no     ?? null,
         poConversionStatus: r.po_conversion_status ?? 'NOT_CONVERTED',
         hasRemaining: r.has_remaining ?? undefined,
         hasActivePoLink: r.has_active_po_link ?? false,
@@ -290,6 +294,13 @@ const PRHistoryPage: React.FC = () => {
             onClick={() => navigate(`/memo/${record.memoId}`)}
           >
             {record.memoNo}
+          </a>
+        ) : record.memoPdNo ? (
+          <a
+            style={{ color: '#d97706', fontWeight: 600 }}
+            onClick={() => navigate(`/memo-pd/${record.memoPdId}`)}
+          >
+            {record.memoPdNo}
           </a>
         ) : (
           <span style={{ color: '#9ca3af' }}>—</span>

@@ -372,6 +372,7 @@ const StockMasterItemsTab: React.FC = () => {
           columns={columns}
           dataSource={data}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page,
             pageSize,
             total,
@@ -525,7 +526,7 @@ const StockMasterItemsTab: React.FC = () => {
                 if (previewFilter === 'errors') return !r.code_found
                 return true
               })}
-              pagination={{ pageSize: 20 }}
+              pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 20 }}
               scroll={{ x: 900 }}
               onRow={(r) => ({
                 style: r.code_found ? undefined : { background: 'rgba(220,38,38,0.08)' },

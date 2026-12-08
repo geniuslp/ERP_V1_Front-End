@@ -46,6 +46,8 @@ interface Props {
   compact?: boolean
   /** Opt-in (Memo PD): one material at a time (radio). Default off = multi-select, unchanged for every other page. */
   singleSelect?: boolean
+  /** Opt-in (PO history report): extra GET /master/allMaterial params, e.g. purchased=true + the report conditions. */
+  extraParams?: Record<string, string | number | boolean | undefined>
 }
 
 // Local react-resizable pattern (same as POItemsTable.tsx / PRHistoryPage.tsx) — no shared component.
@@ -81,7 +83,7 @@ const CompactCell: React.FC<React.TdHTMLAttributes<HTMLTableCellElement>> = (pro
   <td {...props} style={{ ...props.style, padding: '4px 8px', fontSize: 12 }} />
 )
 
-const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showStockLookup = false, projectCode, hasCostSubgroup = false, compact = false, singleSelect = false }) => {
+const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showStockLookup = false, projectCode, hasCostSubgroup = false, compact = false, singleSelect = false, extraParams }) => {
   const [colWidths, setColWidths] = useState<Record<string, number>>({})
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   const screens = useBreakpoint()
@@ -108,6 +110,8 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
 
   /* ── stock lookup cache, keyed by mat_code — 'loading' while in flight ── */
   const [stockLookups, setStockLookups] = useState<Record<string, StockLookupResult | 'loading'>>({})
+
+  const extraKey = JSON.stringify(extraParams ?? {})
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
@@ -230,6 +234,7 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
             mat_name_id: selectedMatName ?? undefined,
             project_code: projectCode || undefined,
             has_cost_subgroup: hasCostSubgroup ? true : undefined,
+            ...extraParams,
           },
         })
         const list: Material[] = Array.isArray(res.data) ? res.data : res.data?.data ?? []
@@ -251,7 +256,7 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
     }
 
     fetchData()
-  }, [page, search, selectedSubgroup, selectedMatName, open, accessToken, projectCode, hasCostSubgroup])
+  }, [page, search, selectedSubgroup, selectedMatName, open, accessToken, projectCode, hasCostSubgroup, extraKey])
 
   const handleConfirm = () => {
     onConfirm(selectedRows)

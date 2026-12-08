@@ -488,7 +488,7 @@ const UsersPage: React.FC = () => {
           onChange={(e) => setKeyword(e.target.value)}
           style={{ maxWidth: 480, marginBottom: 12 }}
         />
-        <ResponsiveTable dataSource={filteredData} columns={columns} loading={loading} size="small" pagination={{ pageSize: 10, showTotal: (t) => `ทั้งหมด ${t} คน` }} />
+        <ResponsiveTable dataSource={filteredData} columns={columns} loading={loading} size="small" pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 10, showTotal: (t) => `ทั้งหมด ${t} คน` }} />
       </Card>
       <Modal title={editing ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้'} open={open} onOk={handleOk} onCancel={() => setOpen(false)} okText="บันทึก" cancelText="ยกเลิก" destroyOnClose>
         <Form autoComplete="off" form={form} layout="vertical" style={{ marginTop: 16 }}>

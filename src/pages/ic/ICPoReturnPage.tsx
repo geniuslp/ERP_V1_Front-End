@@ -291,6 +291,7 @@ const ICPoReturnPage: React.FC = () => {
             style: { cursor: 'pointer' },
           })}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page,
             pageSize,
             total,

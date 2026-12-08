@@ -164,7 +164,7 @@ const ReservationPage: React.FC = () => {
           loading={loading}
           columns={columns}
           dataSource={data}
-          pagination={{ pageSize: 20, showTotal: (t) => `Total ${t} items` }}
+          pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 20, showTotal: (t) => `Total ${t} items` }}
           locale={{ emptyText: 'No reservations' }}
         />
       </Card>

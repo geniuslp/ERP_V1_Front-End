@@ -79,6 +79,7 @@ const StockTransactionPage: React.FC = () => {
   const [searchInput, setSearchInput] = useState('')
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
   const [modalOpen, setModalOpen] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -104,7 +105,7 @@ const StockTransactionPage: React.FC = () => {
           date_from: range?.[0] ? range[0].format('YYYY-MM-DD') : undefined,
           date_to: range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
           page,
-          page_size: 20,
+          page_size: pageSize,
         },
       })
       const body = res.data?.data ?? res.data
@@ -120,7 +121,7 @@ const StockTransactionPage: React.FC = () => {
     }
   }
 
-  useEffect(() => { fetchData() }, [txnType, search, range, page])
+  useEffect(() => { fetchData() }, [txnType, search, range, page, pageSize])
 
   // Reuse the same master locations endpoint LocationPage.tsx uses — no dedicated
   // per-warehouse "zone" endpoint exists in this codebase, so From/To Location here
@@ -313,11 +314,12 @@ const StockTransactionPage: React.FC = () => {
           columns={columns}
           dataSource={data}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page,
-            pageSize: 20,
+            pageSize,
             total,
             showTotal: (t) => `Total ${t} items`,
-            onChange: (p) => setPage(p),
+            onChange: (p, ps) => { setPage(p); setPageSize(ps) },
           }}
           locale={{ emptyText: 'No transactions' }}
         />

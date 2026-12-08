@@ -674,7 +674,7 @@ const ProjectListPage: React.FC = () => {
             components={{ header: { cell: ResizableTitle } }}
             size="small"
             scroll={{ x: Object.values(colWidths).reduce((s, w) => s + w, 0) }}
-            pagination={{ pageSize: 20, showTotal: (t) => `ทั้งหมด ${t} โครงการ`, responsive: true }}
+            pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 20, showTotal: (t) => `ทั้งหมด ${t} โครงการ`, responsive: true }}
             locale={{ emptyText: 'ไม่พบข้อมูลโครงการ' }}
           />
         </TableScrollEnd>

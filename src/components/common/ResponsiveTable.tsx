@@ -65,7 +65,7 @@ function ResponsiveTable<T extends AnyRec>(props: TableProps<T>) {
 
   const pg = pagination === false ? null : (pagination as AnyRec | undefined) ?? {}
   const serverSide = !!pg && typeof pg.total === 'number' && typeof pg.onChange === 'function'
-  const pageSize: number = pg?.pageSize ?? 10
+  const pageSize: number = pg?.pageSize ?? pg?.defaultPageSize ?? 10
   const current: number = serverSide ? pg!.current ?? 1 : localPage
   const total: number = serverSide ? pg!.total : dataSource.length
   const rows: T[] = serverSide || !pg ? ([...dataSource] as T[]) : ([...dataSource] as T[]).slice((current - 1) * pageSize, current * pageSize)

@@ -80,6 +80,8 @@ interface PRItemsTableProps {
   // Document-level "ประเภท Job" value (PR header field, e.g. 'MS', 'G') — passed
   // down so the CostCode picker can filter its options to that job type.
   jobTypeCode?: string
+  // PR project: "คงเหลือ" and ตัดสต็อก follow that project's warehouse
+  projectCode?: string
   // Document-level "ประเภทการสั่งซื้อ" (PR header field: 'stock' | 'cost') —
   // used to pick the OH-only cost-code list. Cost Code is editable on
   // existing lines for every order type; mat_code stays locked on them.
@@ -126,7 +128,7 @@ export interface PRItemsTableHandle {
 }
 
 const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
-  readonly = false, onItemsChange, initialItems, remark = '', onRemarkChange, jobTypeCode, orderType, highlightMissingCost = false,
+  readonly = false, onItemsChange, initialItems, remark = '', onRemarkChange, jobTypeCode, projectCode, orderType, highlightMissingCost = false,
 }, ref) => {
   const [items, setItems] = useState<PRItem[]>([])
 
@@ -280,7 +282,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
       try {
         const res = await axios.post(
           BASE_URL + '/stock/inventory/batch-lookup',
-          { codes },
+          { codes, project_code: projectCode ?? '' },
           { headers: { Authorization: 'Bearer ' + accessToken } }
         )
         const raw = Array.isArray(res.data) ? res.data : res.data?.data ?? []
@@ -299,7 +301,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
     }
     fetchStock()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.map((i: any) => i.code).join(',')])
+  }, [items.map((i: any) => i.code).join(','), projectCode])
 
   // "ตัดสต็อก" switch follows the stock lookup for lines the user has not touched: a freshly added line whose material has
   // stock 0 (or no stock row at all — the lookup omits null qty) is switched OFF (red) automatically; if the material

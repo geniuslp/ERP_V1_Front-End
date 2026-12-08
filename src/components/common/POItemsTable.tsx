@@ -302,6 +302,8 @@ interface POItemsTableProps {
   // PO's job_code is header-level (one per PO), so every line shares this
   // same filter context.
   jobTypeCode?: string
+  // PO project: "คงเหลือ" shows the stock of that project's warehouse
+  projectCode?: string
   // OH order types: Cost Code picker loads only GET /master/cost-code/full?scope=oh.
   ohOnly?: boolean
   // Set by the parent after a failed submit: rows with no cost code are tinted
@@ -326,6 +328,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
   useVat = false,
   useWht = false,
   jobTypeCode,
+  projectCode,
   ohOnly = false,
   highlightMissingCost = false,
   specialDisc = { type: 'amt', value: 0, avg: false },
@@ -355,7 +358,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
       try {
         const res = await axios.post(
           `${BASE_URL}/stock/inventory/batch-lookup`,
-          { codes },
+          { codes, project_code: projectCode ?? '' },
           { headers: { Authorization: `Bearer ${accessToken}` } }
         )
         const raw = Array.isArray(res.data) ? res.data : res.data?.data ?? []
@@ -373,7 +376,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
     }
     fetchStock()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items.map((i) => i.mat_code).join(',')])
+  }, [items.map((i) => i.mat_code).join(','), projectCode])
 
   const toggleExpand = (key: string) => {
     setExpandedKeys((prev) =>

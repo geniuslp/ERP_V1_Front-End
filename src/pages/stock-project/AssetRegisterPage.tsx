@@ -497,6 +497,7 @@ const AssetRegisterPage: React.FC = () => {
             }),
           }}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page, pageSize, total, showSizeChanger: true,
             showTotal: (t) => `ทั้งหมด ${t} ชิ้น`,
             onChange: (p, ps) => { setPage(p); setPageSize(ps) },

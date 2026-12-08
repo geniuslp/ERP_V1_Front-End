@@ -71,6 +71,7 @@ const ICProjectCostTransactionPage: React.FC = () => {
   const [searchInput, setSearchInput] = useState('')
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
   const [total, setTotal] = useState(0)
 
   // Step 1: validate :projectCode and load the project context header.
@@ -118,7 +119,7 @@ const ICProjectCostTransactionPage: React.FC = () => {
           date_from: range?.[0] ? range[0].format('YYYY-MM-DD') : undefined,
           date_to: range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
           page,
-          page_size: 20,
+          page_size: pageSize,
         },
       })
       const body = res.data?.data ?? res.data
@@ -137,7 +138,7 @@ const ICProjectCostTransactionPage: React.FC = () => {
   useEffect(() => {
     fetchData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectCode, refType, search, range, page])
+  }, [projectCode, refType, search, range, page, pageSize])
 
   const handleSearchInputChange = (value: string) => {
     setSearchInput(value)
@@ -346,11 +347,12 @@ const ICProjectCostTransactionPage: React.FC = () => {
           columns={columns}
           dataSource={data}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page,
-            pageSize: 20,
+            pageSize,
             total,
             showTotal: (t) => `ทั้งหมด ${t} รายการ`,
-            onChange: (p) => setPage(p),
+            onChange: (p, ps) => { setPage(p); setPageSize(ps) },
           }}
           locale={{ emptyText: 'ไม่พบรายการเคลื่อนไหว' }}
         />

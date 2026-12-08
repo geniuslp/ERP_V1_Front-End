@@ -1727,6 +1727,7 @@ const POCreatePage: React.FC = () => {
                   useVat={useVat}
                   useWht={useWht}
                   jobTypeCode={jobTypeCode}
+                  projectCode={watchedProjectCode}
                   ohOnly={isOh}
                   highlightMissingCost={highlightMissingCost}
                   specialDisc={specialDisc}

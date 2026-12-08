@@ -1335,6 +1335,7 @@ const PRCreatePage: React.FC = () => {
           remark={remark}
           onRemarkChange={setRemark}
           jobTypeCode={jobTypeCode}
+          projectCode={projectCode}
           orderType={orderType}
           highlightMissingCost={highlightMissingCost}
         />

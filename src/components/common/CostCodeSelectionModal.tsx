@@ -240,7 +240,7 @@ const CostCodeSelectionModal: React.FC<Props> = ({ open, onClose, onSelect, jobT
         columns={columns}
         size="small"
         scroll={{ x: 800, y: 340 }}
-        pagination={{ pageSize: 10, showTotal: (t) => `ทั้งหมด ${t} รายการ` }}
+        pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 10, showTotal: (t) => `ทั้งหมด ${t} รายการ` }}
         onRow={(record) => ({
           style: { cursor: 'pointer' },
           onClick: () => handleSelect(record),

@@ -344,6 +344,7 @@ const CustomerPage: React.FC = () => {
           size="small"
           scroll={{ x: 1460 }}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: currentPage,
             pageSize,
             total,

@@ -426,6 +426,7 @@ const ICPoReceivePage: React.FC = () => {
           dataSource={rows}
           scroll={{ x: 'max-content' }}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page,
             pageSize,
             total,

@@ -200,7 +200,7 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
             dataSource={rows}
             size="small"
             scroll={{ x: 1650 }}
-            pagination={{ pageSize: 10, showSizeChanger: true, showTotal: (total: number) => `ทั้งหมด ${total} รายการ` }}
+            pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 10, showSizeChanger: true, showTotal: (total: number) => `ทั้งหมด ${total} รายการ` }}
             locale={{ emptyText: 'ไม่พบข้อมูลใบบันทึกขอซื้อ (Memo PD)' }}
           />
         </TableScrollEnd>

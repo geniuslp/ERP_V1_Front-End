@@ -232,6 +232,7 @@ const StockProjectDetailPage: React.FC = () => {
           columns={balColumns}
           dataSource={balRows}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: balPage, pageSize: balPageSize, total: balTotal,
             showTotal: (t) => `ทั้งหมด ${t} รายการ`,
             onChange: (p, ps) => { setBalPage(p); setBalPageSize(ps) },

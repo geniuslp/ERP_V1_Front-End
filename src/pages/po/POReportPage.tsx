@@ -10,6 +10,9 @@ import { useProjectOptions } from '@/hooks/useProjectOptions'
 import { useJobTypes } from '@/hooks/useJobTypeNames'
 import { POApprovalStatusTag, poApprovalStatusLabel } from '@/components/po/POStatusBadge'
 import POReportPrint from './POReportPrint'
+import MaterialPickerModal from '@/components/common/MaterialPickerModal'
+import LineSearchPicker, { type LinePickerOption } from '@/components/pettyCash/LineSearchPicker'
+import { formatItemLabel } from '@/utils/itemLabel'
 import { formatMoney } from '@/utils/formatMoney'
 import { formatCostCodeDisplay } from '@/utils/costCode'
 import type { POStatus } from '@/types/po'
@@ -25,7 +28,7 @@ const cardStyle: React.CSSProperties = {
 type ReportKey = 'HISTORY' | 'PENDING_RECEIPT'
 
 const REPORTS: { key: ReportKey; title: string; desc: string; icon: React.ReactNode }[] = [
-  { key: 'HISTORY', title: 'รายงานประวัติใบสั่ง', desc: 'ค้นประวัติใบสั่งซื้อ (PO ทุกสถานะ) ตามโครงการ ระบบ (Job) ร้านค้า และช่วงวันที่', icon: <HistoryOutlined /> },
+  { key: 'HISTORY', title: 'รายงานประวัติใบสั่งซื้อ', desc: 'ค้นประวัติใบสั่งซื้อ (PO ทุกสถานะ) ตามโครงการ ระบบ (Job) ร้านค้า และช่วงวันที่', icon: <HistoryOutlined /> },
   { key: 'PENDING_RECEIPT', title: 'รายการค้างรับสินค้า', desc: 'ค้นรายการที่ยังรับสินค้าไม่ครบตามโครงการ Job และช่วงวันที่', icon: <InboxOutlined /> },
 ]
 
@@ -69,7 +72,8 @@ const unitPrice = (n: number) => (n ?? 0).toLocaleString('th-TH', { minimumFract
 
 /**
  * รายงานการสั่งซื้อ (PO/WO > รายงาน). Pick a report first (same card-pick idea as the IC pages), then its filters:
- *  - รายงานประวัติใบสั่ง: โครงการ (บังคับ), ระบบ (Job), ร้านค้า, ช่วงวันที่ (start - end) — PO ทุกสถานะ
+ *  - รายงานประวัติใบสั่งซื้อ: โครงการ, ร้านค้า, ระบบ (Job), MatCode / Description, ช่วงวันที่ — ไม่บังคับ (ว่าง = ทั้งหมด), PO ทุกสถานะ.
+ *    ตัวเลือก MatCode / Description: ไม่เลือกเงื่อนไข = วัสดุทั้งหมด, เลือกแล้ว = เฉพาะที่เคยสั่งซื้อตามเงื่อนไขนั้น
  *  - รายการค้างรับสินค้า: โครงการ (บังคับ), ระบบ (Job), ช่วงวันที่ (start - end)
  * Both show the same grouped table (ร้านค้า + เลข PO band, lines, subtotal, grand total); the pending report lists
  * only approved POs' lines not yet received through IC, with the outstanding qty / amount.
@@ -103,6 +107,54 @@ const POReportPage: React.FC = () => {
       .finally(() => setSuppliersLoading(false))
   }, [accessToken])
 
+  // MatCode / Description: one picked material, same search box + picker window as the petty cash line form.
+  // With no condition (all projects, no supplier / job / dates) every material is offered; once any of them is set,
+  // only materials ordered under those conditions.
+  const [material, setMaterial] = useState<{ mat_code: string; description: string } | undefined>()
+  const [pickerOpen, setPickerOpen] = useState(false)
+  const orderConditions = {
+    po_project_code: allProjects ? undefined : projectCode,
+    po_supplier_id: supplierId || undefined,
+    po_job_code: jobCode || undefined,
+    po_date_from: range?.[0] ? range[0].format('YYYY-MM-DD') : undefined,
+    po_date_to: range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
+  }
+  const purchasedParams = Object.values(orderConditions).some(Boolean) ? { purchased: true, ...orderConditions } : {}
+  const pickMaterial = (m: any) => {
+    if (m) setMaterial({ mat_code: m.mat_code, description: formatItemLabel(m.mat_name_th, m.spec_description) })
+  }
+  const searchMaterials = async (term: string): Promise<LinePickerOption[]> => {
+    const res = await axios.get(`${BASE_URL}/master/allMaterial`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      params: { page: 1, limit: 20, q: term, ...purchasedParams },
+    })
+    const list: any[] = Array.isArray(res.data) ? res.data : res.data?.data ?? []
+    return list.map((m) => ({
+      value: m.mat_code,
+      label: m.mat_code,
+      raw: m,
+      render: (
+        <div style={{ display: 'flex', gap: 8, minWidth: 0 }}>
+          <span style={{ fontFamily: 'monospace', fontWeight: 700, flexShrink: 0 }}>{m.mat_code}</span>
+          <span style={{ color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {formatItemLabel(m.mat_name_th, m.spec_description)}
+          </span>
+        </div>
+      ),
+    }))
+  }
+  const materialPicker = (field: 'mat_code' | 'description', placeholder: string) => (
+    <LineSearchPicker
+      displayValue={material?.[field] ?? ''}
+      placeholder={placeholder}
+      search={searchMaterials}
+      debounceMs={300}
+      onPick={pickMaterial}
+      onOpenModal={() => setPickerOpen(true)}
+      onClear={() => setMaterial(undefined)}
+    />
+  )
+
   // Set once the user tried to run without a project, so the field shows its error until one is chosen.
   const [projectError, setProjectError] = useState(false)
 
@@ -120,6 +172,7 @@ const POReportPage: React.FC = () => {
     setDocFilter('ALL')
     setSupplierId(undefined)
     setJobCode(undefined)
+    setMaterial(undefined)
     setRange(null)
     setResult(null)
     setProjectError(false)
@@ -127,7 +180,9 @@ const POReportPage: React.FC = () => {
 
   const runReport = async () => {
     if (!report) return
-    if (!projectCode && !allProjects) {
+    // history needs no project (empty = all projects); the pending report does
+    const everyProject = allProjects || (report === 'HISTORY' && !projectCode)
+    if (!projectCode && !everyProject) {
       setProjectError(true)
       message.warning('กรุณาเลือกโครงการก่อนแสดงรายงาน')
       return
@@ -137,11 +192,12 @@ const POReportPage: React.FC = () => {
       const res = await axios.get(`${BASE_URL}/po-report/${report === 'HISTORY' ? 'history' : 'pending-receipt'}`, {
         headers: { Authorization: `Bearer ${accessToken}` },
         params: {
-          project_code: allProjects ? undefined : projectCode,
-          all_projects: allProjects ? 'true' : undefined,
+          project_code: everyProject ? undefined : projectCode,
+          all_projects: everyProject ? 'true' : undefined,
           doc_type: docFilter,
           supplier_id: report === 'HISTORY' ? supplierId || undefined : undefined,
           job_code: jobCode || undefined,
+          mat_code: report === 'HISTORY' ? material?.mat_code : undefined,
           date_from: range?.[0] ? range[0].format('YYYY-MM-DD') : undefined,
           date_to: range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
         },
@@ -149,7 +205,7 @@ const POReportPage: React.FC = () => {
       const d = res.data?.data
       const groups: HistoryGroup[] = d?.groups ?? []
       setResult({ groups, grandTotal: Number(d?.grand_total ?? 0) })
-      const projectLabel = allProjects ? 'ทั้งหมด' : projects.find((p) => p.value === projectCode)?.label ?? projectCode ?? ''
+      const projectLabel = everyProject ? 'ทั้งหมด' : projects.find((p) => p.value === projectCode)?.label ?? projectCode ?? ''
       setShownProject(projectLabel)
       const jobLabel = jobCode ? jobTypes.find((j) => j.job_code === jobCode) : undefined
       const conds = [`โครงการ : ${projectLabel}`]
@@ -157,6 +213,7 @@ const POReportPage: React.FC = () => {
       // Only conditions the user actually set are listed ("ทั้งหมด" lines are left out).
       if (report === 'HISTORY' && supplierId) conds.push(`ร้านค้า : ${suppliers.find((x) => x.value === supplierId)?.label ?? supplierId}`)
       if (jobCode) conds.push(`ระบบ (Job) : ${jobLabel ? `${jobLabel.job_code} ${jobLabel.job_name}` : jobCode}`)
+      if (report === 'HISTORY' && material) conds.push(`MatCode : ${material.mat_code} ${material.description}`)
       if (range?.[0] && range?.[1]) conds.push(`วันที่ : ${range[0].format('DD/MM/YYYY')} - ${range[1].format('DD/MM/YYYY')}`)
       setShownConditions(conds)
     } catch (e: any) {
@@ -173,7 +230,7 @@ const POReportPage: React.FC = () => {
     return Math.min(Math.max(Math.ceil((longest * 8) / 0.8), 220), 560)
   })()
 
-  const reportTitle = report === 'HISTORY' ? 'รายงานประวัติใบสั่ง' : 'รายการค้างรับสินค้า'
+  const reportTitle = report === 'HISTORY' ? 'รายงานประวัติใบสั่งซื้อ' : 'รายการค้างรับสินค้า'
 
   const exportExcel = async () => {
     if (!result || result.groups.length === 0) return
@@ -368,13 +425,13 @@ const POReportPage: React.FC = () => {
           <Row gutter={[16, 16]}>
             <Col span={24}>
               <div>
-              <div style={{ marginBottom: 4, color: '#374151' }}>{!allProjects && <span style={{ color: '#dc2626' }}>* </span>}โครงการ</div>
+              <div style={{ marginBottom: 4, color: '#374151' }}>{!allProjects && report !== 'HISTORY' && <span style={{ color: '#dc2626' }}>* </span>}โครงการ</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
               <Select
                 showSearch
                 allowClear
                 style={{ width: 520, maxWidth: '100%' }}
-                placeholder="เลือกโครงการ"
+                placeholder={report === 'HISTORY' ? 'ทั้งหมด' : 'เลือกโครงการ'}
                 status={projectError && !projectCode ? 'error' : undefined}
                 loading={projectsLoading}
                 optionFilterProp="label"
@@ -436,6 +493,21 @@ const POReportPage: React.FC = () => {
                 />
             </div>
             </Col>
+
+            {report === 'HISTORY' && (
+              <Col span={24}>
+                <Row gutter={[16, 16]}>
+                  <Col xs={24} md={8} style={{ maxWidth: 520 }}>
+                    <div style={{ marginBottom: 4, color: '#374151' }}>MatCode</div>
+                    {materialPicker('mat_code', 'เลือกรหัสวัสดุ')}
+                  </Col>
+                  <Col xs={24} md={16} style={{ maxWidth: 640 }}>
+                    <div style={{ marginBottom: 4, color: '#374151' }}>Description</div>
+                    {materialPicker('description', 'เลือกชื่อวัสดุ / ขนาด')}
+                  </Col>
+                </Row>
+              </Col>
+            )}
 
             <Col span={24}>
               <div style={{ maxWidth: 520 }}>
@@ -524,6 +596,14 @@ const POReportPage: React.FC = () => {
           )}
         </Card>
       )}
+
+      <MaterialPickerModal
+        singleSelect
+        open={pickerOpen}
+        extraParams={purchasedParams}
+        onClose={() => setPickerOpen(false)}
+        onConfirm={(list) => pickMaterial(list[0])}
+      />
 
       {printing && result && (
         <POReportPrint

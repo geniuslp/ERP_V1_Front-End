@@ -283,6 +283,7 @@ const MemoReducePage: React.FC = () => {
           rowClassName={(r) => (r.id === selected?.id ? 'ant-table-row-selected' : '')}
           onRow={(r) => ({ onClick: () => selectMemo(r), style: { cursor: 'pointer' } })}
           pagination={{
+            pageSizeOptions: ['10', '20', '50'],
             current: page,
             pageSize,
             total,
