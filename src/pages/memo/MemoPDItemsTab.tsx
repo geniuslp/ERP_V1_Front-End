@@ -101,7 +101,7 @@ interface Props {
   icEditable?: boolean // the approver records Qty ที่เบิกใช้ / Scrap Qty / note per Metal row once the goods are received
 }
 
-type Mode = 'add' | 'edit' | 'view'
+type Mode = 'edit' | 'view'
 
 const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnly, deptEditable, icEditable }) => {
   const [form] = Form.useForm<PDItem>()
@@ -118,17 +118,24 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
   const scrapNoteLen = (w?.scrap_note ?? '').length
   const readOnly = modal?.mode === 'view'
 
-  const open = (mode: Mode, row?: PDItem) => {
+  // "เพิ่มรายการ" appends a blank row; it is filled in with the row's แก้ไข button (the page refuses to save a blank row)
+  const addRow = () => onChange([...items, {
+    key: `pdi-${Date.now()}-${Math.random()}`, item_type: 'METAL', mat_code: '', mat_name: '', qty: 1, unit: '',
+    net_bom_unit: 'kg', full_weight_unit: 'kg', scrap_qty_plan_unit: 'kg',
+  }])
+
+  const open = (mode: Mode, row: PDItem) => {
+    setPickerOpen(false)
     form.resetFields()
-    form.setFieldsValue(row ?? { item_type: 'METAL', qty: 1, net_bom_unit: 'kg', full_weight_unit: 'kg', scrap_qty_plan_unit: 'kg' })
+    form.setFieldsValue(row)
     // rows saved before the unit existed: start from the Net Bom unit
-    if (row && mode === 'edit' && !row.full_weight_unit) form.setFieldsValue({ full_weight_unit: row.net_bom_unit ?? 'kg' })
-    if (row && mode === 'edit' && !row.scrap_qty_plan_unit) form.setFieldsValue({ scrap_qty_plan_unit: row.full_weight_unit ?? row.net_bom_unit ?? 'kg' })
+    if (mode === 'edit' && !row.full_weight_unit) form.setFieldsValue({ full_weight_unit: row.net_bom_unit ?? 'kg' })
+    if (mode === 'edit' && !row.scrap_qty_plan_unit) form.setFieldsValue({ scrap_qty_plan_unit: row.full_weight_unit ?? row.net_bom_unit ?? 'kg' })
     // block 3 units start from the Net Bom unit
-    if (row && !row.used_qty_unit) form.setFieldsValue({ used_qty_unit: row.net_bom_unit ?? 'kg' })
-    if (row && !row.scrap_qty_unit) form.setFieldsValue({ scrap_qty_unit: row.net_bom_unit ?? 'kg' })
-    if (row && !row.scrap_actual_unit) form.setFieldsValue({ scrap_actual_unit: row.net_bom_unit ?? 'kg' })
-    setModal({ mode, key: row?.key })
+    if (!row.used_qty_unit) form.setFieldsValue({ used_qty_unit: row.net_bom_unit ?? 'kg' })
+    if (!row.scrap_qty_unit) form.setFieldsValue({ scrap_qty_unit: row.net_bom_unit ?? 'kg' })
+    if (!row.scrap_actual_unit) form.setFieldsValue({ scrap_actual_unit: row.net_bom_unit ?? 'kg' })
+    setModal({ mode, key: row.key })
   }
 
   // IC fill (block 3) from the view dialog: only the IC fields of this row change; the page's own save button persists them
@@ -148,7 +155,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
     } else {
       row.scrap_pct = calcScrapPct({ net_bom: row.net_bom, full_weight: row.full_weight })
     }
-    onChange(modal?.mode === 'edit' ? items.map((x) => (x.key === row.key ? row : x)) : [...items, row])
+    onChange(items.map((x) => (x.key === row.key ? row : x)))
     setModal(null)
   }
 
@@ -159,7 +166,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
     if (!m) return
     const name = [m.mat_name_th, m.spec_description].filter(Boolean).join(' ')
     form.setFieldsValue({ mat_code: m.mat_code, mat_name: name, unit: m.unit_name ?? form.getFieldValue('unit') ?? '' })
-    form.validateFields(['mat_code', 'mat_name']).catch(() => undefined)
+    form.validateFields(['mat_code']).catch(() => undefined)
   }
 
   const columns = useMemo(() => [
@@ -178,7 +185,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
       title: 'ประเภท', dataIndex: 'item_type', width: 130,
       render: (v: PDItemType) => (v === 'SUPPORT_FITTING' ? <Tag color="purple">Support Fitting</Tag> : <Tag color="blue">Metal</Tag>),
     },
-    { title: 'MatCode', dataIndex: 'mat_code', width: 130 },
+    { title: 'MatCode', dataIndex: 'mat_code', width: 130, render: (v: string) => v || <span style={{ color: '#dc2626' }}>ยังไม่ได้กรอก</span> },
     { title: 'Description', dataIndex: 'mat_name', ellipsis: true },
     { title: 'Qty.', dataIndex: 'qty', width: 80, align: 'right' as const, render: (v: number) => v },
     { title: 'Unit', dataIndex: 'unit', width: 70 },
@@ -250,7 +257,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
     <Card style={cardStyle}>
       {!docReadOnly && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => open('add')}>เพิ่มรายการ</Button>
+          <Button type="primary" icon={<PlusOutlined />} onClick={addRow}>เพิ่มรายการ</Button>
         </div>
       )}
       <Table size="small" rowKey="key" pagination={false} dataSource={items} columns={columns} scroll={{ x: 1200 }}
@@ -261,7 +268,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
         width={1686}
         style={{ maxWidth: "95vw" }}
         destroyOnClose
-        title={modal?.mode === 'view' ? 'ดูรายการ' : modal?.mode === 'edit' ? 'แก้ไขรายการ' : 'เพิ่มรายการ'}
+        title={modal?.mode === 'view' ? 'ดูรายการ' : 'แก้ไขรายการ'}
         onCancel={() => setModal(null)}
         footer={readOnly
           ? (icFillable
@@ -293,16 +300,19 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
           <Card size="small" style={blockStyle(BLOCK_MATERIAL)} styles={HEAD_MATERIAL} title="1. ข้อมูลวัสดุ">
             <Row gutter={12}>
               <Col span={6}>
-                <Form.Item name="mat_code" label="MatCode" rules={[{ required: true, message: 'กรุณาระบุ MatCode' }]}>
-                  <Input readOnly placeholder="เลือกจาก MatName" />
+                {/* same as the IC add-line dialog: the search lives on MatCode, MatName is filled from the pick */}
+                <Form.Item name="mat_code" label="MatCode" rules={[{ required: true, message: 'กรุณาเลือกวัสดุ' }]}>
+                  <Input readOnly allowClear={!readOnly} placeholder="- เลือกวัสดุ -" style={{ cursor: readOnly ? 'default' : 'pointer' }}
+                    // the icon needs its own handler: the input's onClick does not fire for clicks on the suffix
+                    suffix={<SearchOutlined style={{ color: '#2563eb', cursor: readOnly ? 'default' : 'pointer' }} onClick={() => !readOnly && setPickerOpen(true)} />}
+                    onClick={() => !readOnly && setPickerOpen(true)}
+                    onChange={(e) => { if (!e.target.value) form.setFieldsValue({ mat_code: '', mat_name: '' }) }} />
                 </Form.Item>
               </Col>
               <Col span={10}>
-                <Form.Item name="mat_name" label="MatName" rules={[{ required: true, message: 'กรุณาระบุชื่อวัสดุ' }]}>
-                  <Input readOnly allowClear={!readOnly} placeholder="คลิกเพื่อเลือกวัสดุ" style={{ cursor: readOnly ? 'default' : 'pointer' }}
-                    suffix={<SearchOutlined style={{ color: '#9ca3af' }} />}
-                    onClick={() => !readOnly && setPickerOpen(true)}
-                    onChange={(e) => { if (!e.target.value) form.setFieldsValue({ mat_code: '', mat_name: '' }) }} />
+                <Form.Item name="mat_name" label="MatName">
+                  {/* readOnly (not disabled) keeps the box white; it is filled from the MatCode pick */}
+                  <Input readOnly />
                 </Form.Item>
               </Col>
               <Col span={4}>
@@ -375,7 +385,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
           </ConfigProvider>
 
           {/* Block 3 is recorded only after the goods are received: editable only when the approver is filling it in (icEditable) */}
-          <ConfigProvider componentDisabled={!(icEditable && isMetal && modal?.mode !== 'add')}>
+          <ConfigProvider componentDisabled={!(icEditable && isMetal)}>
           <Card size="small" style={{ ...blockStyle(BLOCK_IC), opacity: icEditable && isMetal ? 1 : 0.55 }} styles={HEAD_IC} title="3. บันทึกโดย IC ภายหลัง (บันทึกได้เมื่อรับของเรียบร้อยแล้ว)">
             <Row gutter={12}>
               <Col span={8}>
@@ -420,9 +430,12 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
           </Card>
           </ConfigProvider>
         </Form>
+        {/* nested inside this dialog so antd always stacks it on top (as a sibling it could open hidden behind it) */}
+        <ConfigProvider componentDisabled={false}>
+          <MaterialPickerModal singleSelect open={pickerOpen} onClose={() => setPickerOpen(false)} onConfirm={handlePick} />
+        </ConfigProvider>
       </Modal>
 
-      <MaterialPickerModal singleSelect open={pickerOpen} onClose={() => setPickerOpen(false)} onConfirm={handlePick} />
     </Card>
   )
 }

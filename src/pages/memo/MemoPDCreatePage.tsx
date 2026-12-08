@@ -215,6 +215,13 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       message.warning('กรุณาเพิ่มรายการอย่างน้อย 1 รายการ')
       return
     }
+    // blank rows (added but not filled in) cannot be saved, not even as a draft
+    const blank = items.findIndex((r) => !r.mat_code || !r.unit)
+    if (blank >= 0) {
+      setTab('items')
+      message.warning(`รายการที่ ${blank + 1} ยังไม่ได้กรอก กรุณากดแก้ไขเพื่อกรอกข้อมูล หรือลบออก`)
+      return
+    }
     const fd = new FormData()
     fd.append('data', JSON.stringify(buildPayload(action)))
     files.forEach((f) => fd.append('files', f.file))
