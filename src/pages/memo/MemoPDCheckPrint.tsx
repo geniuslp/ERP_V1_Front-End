@@ -73,7 +73,6 @@ const CSS = `
   .mpc-tbl th{font-weight:700;text-align:center;vertical-align:middle;background:#f3f4f6;}
   .mpc-r{text-align:right;}
   .mpc-c{text-align:center;}
-  .mpc-hl{background:#ffff00;}
   .mpc-sign{display:flex;justify-content:space-around;margin-top:auto;padding-top:8mm;font-size:13pt;text-align:center;}
   .mpc-sign > div{width:70mm;}
   .mpc-line{border-bottom:1px dotted #000;height:12mm;margin-bottom:1mm;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:1mm;}
@@ -145,11 +144,11 @@ const Row = ({ r }: { r: MemoPDCheckItem }) => (
     <td>{r.desc}</td>
     <td className="mpc-r">{r.qty}</td>
     <td className="mpc-c">{r.unit}</td>
-    <td className="mpc-r mpc-hl">{r.fullWeight}</td>
-    <td className="mpc-r mpc-hl">{r.netBom}</td>
+    <td className="mpc-r">{r.fullWeight}</td>
+    <td className="mpc-r">{r.netBom}</td>
     <td className="mpc-r">{r.scrapPlan}</td>
     <td className="mpc-r">{r.scrapPct}</td>
-    <td className="mpc-r mpc-hl">{r.scrapQty}</td>
+    <td className="mpc-r">{r.scrapQty}</td>
     <td className="mpc-r">{r.scrapActual}</td>
     <td>{r.dept}</td>
   </tr>
