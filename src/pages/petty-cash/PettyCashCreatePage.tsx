@@ -1070,6 +1070,7 @@ const PettyCashCreatePage: React.FC = () => {
         initialSelectedId={chosenApprover?.userId ?? null}
         open={pickerOpen}
         docType="PETTY_CASH"
+        amount={Math.round((netAmount - totalVat + totalWht) * 100) / 100}
         mock={PETTY_CASH_MOCK_SAVE}
         confirming={submittingYes}
         onOk={handleApproverChosen}

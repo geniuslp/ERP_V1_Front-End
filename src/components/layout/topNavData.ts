@@ -185,6 +185,12 @@ export interface ActiveNav {
   topCode: string | null
 }
 
+/** A Memo PD opened for approval (/memo-pd/:id?for_approval=true) belongs to the approval menu, not to /memo-pd (status). */
+export function navPathname(pathname: string, search: string): string {
+  const forApproval = new URLSearchParams(search).get('for_approval') === 'true'
+  return forApproval && /^\/memo-pd\/\d+$/.test(pathname) ? '/memo-pd/approval' : pathname
+}
+
 /** Longest menu_path prefix wins, so /po and /po/create never both highlight. */
 export function findActive(tree: NavNode[], pathname: string): ActiveNav {
   let best: { leafCode: string; topCode: string; len: number; raw: number } | null = null

@@ -311,6 +311,8 @@ interface POItemsTableProps {
   highlightMissingCost?: boolean
   // Special Discount (end-of-bill, step 2): shown under the table. onSpecialDiscChange omitted = read-only.
   specialDisc?: SpecialDiscount
+  /** Total after every discount, before VAT and WHT — what approval limits are compared with. */
+  onAmountBeforeVat?: (amount: number) => void
   onSpecialDiscChange?: (sp: SpecialDiscount) => void
   // ส่วนลดที่ 2 column (its own checkbox in the tax panel).
   useDisc2?: boolean
@@ -332,6 +334,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
   ohOnly = false,
   highlightMissingCost = false,
   specialDisc = { type: 'amt', value: 0, avg: false },
+  onAmountBeforeVat,
   onSpecialDiscChange,
   useDisc2 = false,
   useDisc3 = false,
@@ -450,6 +453,8 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
   const spCalc = calcSpecialAllocs(items.map((r) => r.qty * r.unit_price - lineDiscOf(r) - disc2Of(r)), specialDisc)
   const allocOf = (r: POLineItem) => spCalc.allocs[items.findIndex((i) => i.key === r.key)] ?? 0
   const showAvgInLines = specialDisc.avg && spCalc.special > 0
+  const amountBeforeVat = Math.round((items.reduce((s, r) => s + r.qty * r.unit_price - lineDiscOf(r) - disc2Of(r), 0) - spCalc.special) * 100) / 100
+  useEffect(() => { onAmountBeforeVat?.(amountBeforeVat) }, [amountBeforeVat])
 
   const taxColumns: any[] = []
 

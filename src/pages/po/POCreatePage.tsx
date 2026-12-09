@@ -182,6 +182,7 @@ const POCreatePage: React.FC = () => {
   const [usersLoading, setUsersLoading] = useState(false)
   const [approvers, setApprovers] = useState<{ value: number; label: string; dept?: string; username?: string; name?: string }[]>([])
   const [approversLoading, setApproversLoading] = useState(false)
+  const [approvalAmount, setApprovalAmount] = useState(0) // before VAT: narrows the approver list by approval limit
   const [prOptions, setPrOptions] = useState<PRListItem[]>([])
   const [prOptionsLoading, setPrOptionsLoading] = useState(false)
   const [prFromEditMode, setPrFromEditMode] = useState<PRListItem | null>(null)
@@ -320,7 +321,7 @@ const POCreatePage: React.FC = () => {
         // MemoCreateEditPage.tsx's fetchApprovers, just doc_type: 'PO'.
         const res = await axios.get(`${BASE_URL}/master/eligible-approvers`, {
           headers: { Authorization: `Bearer ${accessToken}` },
-          params: { doc_type: 'PO' },
+          params: { doc_type: 'PO', amount: approvalAmount },
         })
         const raw = Array.isArray(res.data)
           ? res.data
@@ -347,8 +348,9 @@ const POCreatePage: React.FC = () => {
         setApproversLoading(false)
       }
     }
-    fetchApprovers()
-  }, [])
+    const timer = setTimeout(fetchApprovers, 300) // the amount changes while the user types
+    return () => clearTimeout(timer)
+  }, [approvalAmount])
 
   const fetchPRs = async () => {
     setPrOptionsLoading(true)
@@ -1731,6 +1733,7 @@ const POCreatePage: React.FC = () => {
                   ohOnly={isOh}
                   highlightMissingCost={highlightMissingCost}
                   specialDisc={specialDisc}
+                  onAmountBeforeVat={setApprovalAmount}
                   onSpecialDiscChange={setSpecialDisc}
                   vatManual={vatManual}
                   onVatManualChange={setVatManual}

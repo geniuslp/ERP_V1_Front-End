@@ -25,6 +25,8 @@ interface Props {
   open: boolean
   /** Eligible-approver pool doc_type (GET /master/eligible-approvers). */
   docType: string
+  /** Document total before VAT and WHT: only approvers whose limit covers it are listed. */
+  amount?: number
   /** Approver (user id) to pre-tick when the modal opens, e.g. when returning from the confirm step. */
   initialSelectedId?: number | null
   /** TEMPORARY mock flag: show the test tag and fall back to fake rows when the list is empty/fails. */
@@ -41,7 +43,7 @@ const MOCK_ROWS: ApproverRow[] = [
   { key: 9003, userId: 9003, code: 'M003', name: 'ผู้อนุมัติทดสอบ 3', roleNames: 'ผู้อำนวยการ', active: false },
 ]
 
-const ApproverPickerModal: React.FC<Props> = ({ open, docType, initialSelectedId = null, mock = false, confirming = false, onOk, onCancel }) => {
+const ApproverPickerModal: React.FC<Props> = ({ open, docType, amount, initialSelectedId = null, mock = false, confirming = false, onOk, onCancel }) => {
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken) ?? ''
   const [rows, setRows] = useState<ApproverRow[]>([])
   const [loading, setLoading] = useState(false)
@@ -60,7 +62,7 @@ const ApproverPickerModal: React.FC<Props> = ({ open, docType, initialSelectedId
         // active users; employee_code / role_names show "-" when empty.
         const res = await axios.get(`${BASE_URL}/master/eligible-approvers`, {
           headers: { Authorization: `Bearer ${accessToken}` },
-          params: { doc_type: docType },
+          params: { doc_type: docType, amount },
         })
         const raw = Array.isArray(res.data) ? res.data : res.data?.data?.data ?? res.data?.data ?? []
         const list: ApproverRow[] = (Array.isArray(raw) ? raw : []).map((u: any) => ({
@@ -86,7 +88,7 @@ const ApproverPickerModal: React.FC<Props> = ({ open, docType, initialSelectedId
     load()
     return () => { cancelled = true }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, docType, mock, accessToken])
+  }, [open, docType, amount, mock, accessToken])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()

@@ -10,6 +10,7 @@ import { useAppSelector } from '@/store'
 import { permissionMatrixService } from '@/services/permissionMatrix.service'
 import type { Department } from '@/types/permission.types'
 import SignatureUpload from '@/components/user/SignatureUpload'
+import UserApprovalLimitFields, { formToLimits, limitsToForm } from '@/components/user/UserApprovalLimitFields'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8080/api/v1'
@@ -45,6 +46,13 @@ const UsersPage: React.FC = () => {
   // user's id exists (see handleOk's create branch). Not used in edit mode, where
   // SignatureUpload talks to the API directly.
   const [signatureFile, setSignatureFile] = useState<File | null>(null)
+  // false = the stored limits could not be loaded, so saving must not overwrite them.
+  const [limitsLoaded, setLimitsLoaded] = useState(true)
+
+  const saveLimits = (userId: string, values: unknown) =>
+    axios.put(`${BASE_URL}/users/${userId}/approval-limits`,
+      { limits: formToLimits(values) },
+      { headers: { Authorization: `Bearer ${accessToken}` } })
 
   useEffect(() => {
     const fetchUsers = async () => {
@@ -101,6 +109,7 @@ const UsersPage: React.FC = () => {
     setEditing(null)
     form.resetFields()
     setSignatureFile(null)
+    setLimitsLoaded(true)
     setOpen(true)
     // No department chosen yet: show every active role (GET /master/roles without dept_code)
     // so company-wide roles (dept_code null) are selectable right away.
@@ -165,7 +174,20 @@ const UsersPage: React.FC = () => {
     const missingAssigned = roles.filter((role) => roleIds.includes(role.role_id) && !rolesForDept.some((rd) => rd.role_id === role.role_id))
     setRoleOptions([...rolesForDept, ...missingAssigned])
 
+    let limitValues = limitsToForm([])
+    try {
+      const res = await axios.get(`${BASE_URL}/users/${r.id}/approval-limits`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      limitValues = limitsToForm(res.data?.data ?? [])
+      setLimitsLoaded(true)
+    } catch {
+      setLimitsLoaded(false)
+      message.warning('โหลดวงเงินอนุมัติไม่สำเร็จ จึงยังแก้ไขวงเงินไม่ได้')
+    }
+
     form.setFieldsValue({
+      ...limitValues,
       username: r.username,
       fullName: r.fullName,
       fullNameTh: r.fullNameTh,
@@ -290,6 +312,17 @@ const UsersPage: React.FC = () => {
             return
           }
 
+          // After the roles are saved: the backend checks them. Hidden section = no longer a PJ Manager, rows stay
+          // stored but grant nothing.
+          if (limitsLoaded) {
+            try {
+              await saveLimits(editing.id, values)
+            } catch (err: any) {
+              message.error(`บันทึกข้อมูลผู้ใช้สำเร็จ แต่บันทึกวงเงินอนุมัติไม่สำเร็จ: ${err?.response?.data?.message || err?.response?.data?.error || err?.message}`)
+              return
+            }
+          }
+
           // Don't trust the submitted form values as the new state — re-fetch the
           // user from the server so we display what was *actually* persisted.
           // (Backend has a known bug class where a field present in the payload
@@ -384,6 +417,14 @@ const UsersPage: React.FC = () => {
               })
             } catch {
               signatureUploadFailed = true
+            }
+          }
+
+          if (newUserId) {
+            try {
+              await saveLimits(String(newUserId), values)
+            } catch {
+              message.warning('สร้างผู้ใช้สำเร็จ แต่บันทึกวงเงินอนุมัติไม่สำเร็จ กรุณากำหนดใหม่ในหน้าแก้ไข')
             }
           }
 
@@ -511,6 +552,7 @@ const UsersPage: React.FC = () => {
               placeholder="เลือกบทบาท"
             />
           </Form.Item>
+          {limitsLoaded && <UserApprovalLimitFields />}
         </Form>
         <SignatureUpload
           userId={editing?.id}
