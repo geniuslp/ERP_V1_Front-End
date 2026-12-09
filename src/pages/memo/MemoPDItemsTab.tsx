@@ -53,9 +53,9 @@ export const calcScrapPct = (r: Pick<PDItem, 'net_bom' | 'full_weight' | 'scrap_
   if (r.full_weight == null) return r.scrap_pct ?? 0
   return (r.net_bom ?? 0) > 0 ? ((r.full_weight - (r.net_bom ?? 0)) / (r.net_bom ?? 0)) * 100 : 0
 }
-// scrap_qty / used_qty (actual scrap over qty issued), deliberately not x 100 (owner, 2026-12-09)
+// scrap_qty / used_qty x 100 (actual scrap over qty issued, owner 2026-12-09)
 export const calcScrapPctActual = (r: Pick<PDItem, 'used_qty' | 'scrap_qty'>): number | null =>
-  r.used_qty != null && r.scrap_qty != null && r.used_qty > 0 ? r.scrap_qty / r.used_qty : null
+  r.used_qty != null && r.scrap_qty != null && r.used_qty > 0 ? (r.scrap_qty / r.used_qty) * 100 : null
 const isMetalRow = (r: Pick<PDItem, 'item_type'>) => r.item_type !== 'SUPPORT_FITTING'
 const METAL_ONLY_FIELDS = ['net_bom', 'net_bom_unit', 'scrap_qty_plan', 'scrap_qty_plan_unit', 'full_weight', 'full_weight_unit', 'scrap_pct', 'dept_code', 'used_qty', 'used_qty_unit', 'scrap_qty', 'scrap_qty_unit', 'scrap_actual_unit', 'scrap_note'] as const
 
