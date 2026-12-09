@@ -7,8 +7,7 @@ import MaterialPickerModal from '@/components/common/MaterialPickerModal'
 // Formulas (owner's numbering: 3 = ปริมาณตามแบบ Net Bom, 5 = % เผื่อ Qty. + Scrap):
 //   Scrap Qty. (7)    = น้ำหนักเต็ม - 3                  (auto-filled, can be typed over)
 //   % เผื่อ (5)       = (น้ำหนักเต็ม - 3) / 3 x 100   (auto)
-//   C                 = Net Bom quantity (3)
-//   F (% Scrap จริง)  = (A - C) / A x 100, A = Qty ที่เบิกใช้ (filled later by IC)  (auto)
+//   F (% Scrap จริง)  = A / B, A = Qty ที่เบิกใช้, B = Scrap Qty ที่เกิดจริง (filled later by IC)  (auto, not x 100)
 
 export type PDItemType = 'METAL' | 'SUPPORT_FITTING'
 
@@ -54,8 +53,9 @@ export const calcScrapPct = (r: Pick<PDItem, 'net_bom' | 'full_weight' | 'scrap_
   if (r.full_weight == null) return r.scrap_pct ?? 0
   return (r.net_bom ?? 0) > 0 ? ((r.full_weight - (r.net_bom ?? 0)) / (r.net_bom ?? 0)) * 100 : 0
 }
-export const calcScrapPctActual = (r: PDItem): number | null =>
-  r.used_qty && r.used_qty > 0 ? ((r.used_qty - (r.net_bom ?? 0)) / r.used_qty) * 100 : null
+// used_qty / scrap_qty, deliberately not x 100 (owner, 2026-12-09)
+export const calcScrapPctActual = (r: Pick<PDItem, 'used_qty' | 'scrap_qty'>): number | null =>
+  r.used_qty != null && r.scrap_qty != null && r.scrap_qty > 0 ? r.used_qty / r.scrap_qty : null
 const isMetalRow = (r: Pick<PDItem, 'item_type'>) => r.item_type !== 'SUPPORT_FITTING'
 const METAL_ONLY_FIELDS = ['net_bom', 'net_bom_unit', 'scrap_qty_plan', 'scrap_qty_plan_unit', 'full_weight', 'full_weight_unit', 'scrap_pct', 'dept_code', 'used_qty', 'used_qty_unit', 'scrap_qty', 'scrap_qty_unit', 'scrap_actual_unit', 'scrap_note'] as const
 
@@ -111,10 +111,8 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
   const w = Form.useWatch([], form) as Partial<PDItem> | undefined
   const storedPct = items.find((x) => x.key === modal?.key)?.scrap_pct
   const planPct = calcScrapPct({ net_bom: w?.net_bom, full_weight: w?.full_weight, scrap_pct: modal?.mode === 'view' ? storedPct : undefined })
-  const net = w?.net_bom ?? 0
   const isMetal = (w?.item_type ?? 'METAL') === 'METAL'
-  const usedA = w?.used_qty ?? 0
-  const fPct = usedA > 0 ? ((usedA - net) / usedA) * 100 : null
+  const fPct = calcScrapPctActual({ used_qty: w?.used_qty, scrap_qty: w?.scrap_qty })
   const scrapNoteLen = (w?.scrap_note ?? '').length
   const readOnly = modal?.mode === 'view'
 
@@ -143,6 +141,13 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
   const submitIc = () => {
     const v = form.getFieldsValue(['used_qty', 'used_qty_unit', 'scrap_qty', 'scrap_qty_unit', 'scrap_actual_unit', 'scrap_note'])
     onChange(items.map((x) => (x.key === modal?.key ? { ...x, used_qty: v.used_qty, used_qty_unit: v.used_qty_unit, scrap_qty: v.scrap_qty, scrap_qty_unit: v.scrap_qty_unit, scrap_actual_unit: v.scrap_actual_unit, scrap_note: v.scrap_note } : x)))
+    setModal(null)
+  }
+  // approver: แผนกที่รับผิดชอบ can be picked in the table or here in the view dialog; the page's อนุมัติ button persists it
+  const deptFillable = !!deptEditable && readOnly && isMetal
+  const submitDept = () => {
+    const dept = form.getFieldValue('dept_code')
+    onChange(items.map((x) => (x.key === modal?.key ? { ...x, dept_code: dept } : x)))
     setModal(null)
   }
 
@@ -180,7 +185,8 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
         </Space>
       ),
     },
-    { title: 'No.', width: 56, render: (_: unknown, __: PDItem, i: number) => i + 1 },
+    // Description has no width (it takes what is left), so widening No. also trims Description by about 10%
+    { title: 'No.', width: 80, align: 'center' as const, render: (_: unknown, __: PDItem, i: number) => i + 1 },
     {
       title: 'ประเภท', dataIndex: 'item_type', width: 130,
       render: (v: PDItemType) => (v === 'SUPPORT_FITTING' ? <Tag color="purple">Support Fitting</Tag> : <Tag color="blue">Metal</Tag>),
@@ -199,7 +205,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
       onCell: () => ({ style: { background: '#dbeafe', fontWeight: 600 } }),
       render: (_: unknown, r: PDItem) => (isMetalRow(r) ? `${money(r.scrap_qty_plan ?? 0)} ${r.scrap_qty_plan_unit ?? ''}` : '-'),
     },
-    { title: 'น้ำหนักเต็ม', width: 110, align: 'right' as const, render: (_: unknown, r: PDItem) => (isMetalRow(r) && r.full_weight != null ? `${money(r.full_weight)} ${r.full_weight_unit ?? ''}` : '-') },
+    { title: 'น้ำหนักเต็ม/ความยาวเต็ม', width: 110, align: 'right' as const, render: (_: unknown, r: PDItem) => (isMetalRow(r) && r.full_weight != null ? `${money(r.full_weight)} ${r.full_weight_unit ?? ''}` : '-') },
     { title: '% เผื่อ', dataIndex: 'scrap_pct', width: 80, align: 'right' as const, render: (v: number | undefined, r: PDItem) => (isMetalRow(r) ? `${(v ?? 0).toFixed(2)}%` : '-') },
     {
       title: 'Qty ที่เบิกใช้', width: 170, align: 'right' as const,
@@ -271,8 +277,8 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
         title={modal?.mode === 'view' ? 'ดูรายการ' : 'แก้ไขรายการ'}
         onCancel={() => setModal(null)}
         footer={readOnly
-          ? (icFillable
-            ? <Space><Button type="primary" onClick={submitIc}>ตกลง</Button><Button onClick={() => setModal(null)}>ปิด</Button></Space>
+          ? (icFillable || deptFillable
+            ? <Space><Button type="primary" onClick={icFillable ? submitIc : submitDept}>ตกลง</Button><Button onClick={() => setModal(null)}>ปิด</Button></Space>
             : <Button onClick={() => setModal(null)}>ปิด</Button>)
           : <Space><Button type="primary" onClick={submit}>บันทึก</Button><Button onClick={() => setModal(null)}>ยกเลิก</Button></Space>}
       >
@@ -346,19 +352,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
               </Form.Item>
             </Col>
             <Col span={5}>
-              <Form.Item label="Scrap Qty. (คำนวณให้ / แก้เองได้)" required={isMetal}>
-                <Space.Compact style={{ width: '100%' }}>
-                  <Form.Item name="scrap_qty_plan" noStyle rules={[{ required: isMetal, message: 'ระบุ Scrap Qty.' }]}>
-                    <InputNumber precision={2} style={{ width: '60%' }} />
-                  </Form.Item>
-                  <Form.Item name="scrap_qty_plan_unit" noStyle rules={[{ required: isMetal, message: 'เลือกหน่วย Scrap Qty.' }]}>
-                    <Select style={{ width: '40%' }} options={NET_BOM_UNITS} />
-                  </Form.Item>
-                </Space.Compact>
-              </Form.Item>
-            </Col>
-            <Col span={5}>
-              <Form.Item label="น้ำหนักเต็ม" required={isMetal}>
+              <Form.Item label="น้ำหนักเต็ม/ความยาวเต็ม" required={isMetal}>
                 <Space.Compact style={{ width: '100%' }}>
                   <Form.Item name="full_weight" noStyle rules={[{ required: isMetal, message: 'ระบุน้ำหนักเต็ม' }]}>
                     <InputNumber min={0} precision={2} style={{ width: '60%' }} />
@@ -370,14 +364,26 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
               </Form.Item>
             </Col>
             <Col span={5}>
-              <Form.Item label="% เผื่อ Qty. + Scrap (คำนวณอัตโนมัติ)">
+              <Form.Item label="Scrap Qty." required={isMetal}>
+                <Space.Compact style={{ width: '100%' }}>
+                  <Form.Item name="scrap_qty_plan" noStyle rules={[{ required: isMetal, message: 'ระบุ Scrap Qty.' }]}>
+                    <InputNumber precision={2} style={{ width: '60%' }} />
+                  </Form.Item>
+                  <Form.Item name="scrap_qty_plan_unit" noStyle rules={[{ required: isMetal, message: 'เลือกหน่วย Scrap Qty.' }]}>
+                    <Select style={{ width: '40%' }} options={NET_BOM_UNITS} />
+                  </Form.Item>
+                </Space.Compact>
+              </Form.Item>
+            </Col>
+            <Col span={5}>
+              <Form.Item label="% เผื่อ Qty. + Scrap">
                 <Input disabled value={`${planPct.toFixed(2)} %`} style={{ background: '#fef9c3', color: '#111827', fontWeight: 600 }} />
               </Form.Item>
             </Col>
             <Col span={4}>
               <Form.Item name="dept_code" label="แผนกที่รับผิดชอบ">
-                {/* always disabled: the department is chosen when the document is approved */}
-                <Select disabled style={{ width: '100%' }} placeholder="เลือกตอนอนุมัติ" options={WORK_GROUPS} />
+                {/* enabled only for the approver: the department is chosen when the document is approved */}
+                <Select disabled={!deptFillable} style={{ width: '100%' }} placeholder={deptFillable ? 'เลือกแผนก' : 'เลือกตอนอนุมัติ'} options={WORK_GROUPS} />
               </Form.Item>
             </Col>
           </Row>
@@ -414,12 +420,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
               </Col>
               <Col span={8}>
                 <Form.Item label="% Scrap จริง">
-                  <Space.Compact style={{ width: '100%' }}>
-                    <Input disabled value={fPct == null ? '-' : `${fPct.toFixed(2)} %`} style={{ width: '60%', background: '#fef9c3', color: '#111827', fontWeight: 600 }} />
-                    <Form.Item name="scrap_actual_unit" noStyle>
-                      <Select style={{ width: '40%' }} options={NET_BOM_UNITS} />
-                    </Form.Item>
-                  </Space.Compact>
+                  <Input disabled value={fPct == null ? '-' : `${fPct.toFixed(2)} %`} style={{ background: '#fef9c3', color: '#111827', fontWeight: 600 }} />
                 </Form.Item>
               </Col>
             </Row>

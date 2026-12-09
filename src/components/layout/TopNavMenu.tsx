@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { DownOutlined, LeftOutlined, MenuOutlined, CloseOutlined, RightOutlined } from '@ant-design/icons'
 import {
   COMING_SOON_MENU_CODES, COMING_SOON_TITLE, FLYOUT_GROUP_CODES, NO_ACCESS_TITLE, PARAM_REQUIRED_MENU_CODES, TOPNAV_MAX_WIDTH, TOPNAV_MIN_WIDTH, TOPNAV_WIDTHS_RESET_EVENT,
-  findActive, navColor, numberLeaves, loadTopNavWidths, saveTopNavWidths, shortLabel, useNavTree, type NavNode,
+  findActive, navPathname, navColor,numberLeaves, loadTopNavWidths, saveTopNavWidths, shortLabel, useNavTree, type NavNode,
 } from './topNavData'
 
 // Top navigation bar (replaces the sidebar). Desktop (>=992px): a horizontally scrollable strip of text-only
@@ -96,7 +96,7 @@ interface Props {
 const TopNavMenu: React.FC<Props> = ({ isNarrow, brand, right, drawerFooter }) => {
   const { tree, loading } = useNavTree()
   const location = useLocation()
-  const active = useMemo(() => findActive(tree, location.pathname), [tree, location.pathname])
+  const active = useMemo(() => findActive(tree, navPathname(location.pathname, location.search)), [tree, location.pathname, location.search])
 
   return (
     <>

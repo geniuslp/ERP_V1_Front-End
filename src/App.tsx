@@ -152,8 +152,9 @@ const AppRoutes: React.FC = () => (
               } />
               {/* opened from 2.2 (view) or 3.2 (approve): the API checks the read right of 1.2 / 2.2 / 3.2 */}
               <Route path="/memo-pd/:id" element={<MemoPDCreatePage key="pd-view" mode="view" />} />
+              {/* no menu guard: the assigned approver may edit while pending; the page redirects when can_edit is false */}
               <Route path="/memo-pd/:id/edit" element={
-                <RequirePermission menuCode="MENU_MEMO_PD_CREATE" action="write"><MemoPDCreatePage key="pd-edit" mode="edit" /></RequirePermission>
+                <MemoPDCreatePage key="pd-edit" mode="edit" />
               } />
               <Route path="/memo/:id" element={<MemoDetailPage />} />
               <Route path="/memo/:id/edit" element={<MemoCreateEditPage key="memo-edit" />} />

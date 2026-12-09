@@ -33,6 +33,7 @@ interface Row {
   approved_at: string | null
   remark: string | null
   can_edit: boolean
+  can_delete: boolean
 }
 
 const STATUS_LABEL: Record<string, { text: string; color: string }> = {
@@ -140,7 +141,7 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
         <Space>
           <Tooltip title="ดู"><Button size="small" icon={<EyeOutlined />} onClick={() => navigate(openUrl(r.id))} /></Tooltip>
           {!approval && r.can_edit && <Tooltip title="แก้ไข"><Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/memo-pd/${r.id}/edit`)} /></Tooltip>}
-          {!approval && r.can_edit && (
+          {!approval && r.can_delete && (
             <Popconfirm title="ยืนยันการลบใบบันทึก Memo PD นี้?" okText="ลบ" cancelText="ยกเลิก" onConfirm={() => handleDelete(r.id)}>
               <Tooltip title="ลบ"><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip>
             </Popconfirm>

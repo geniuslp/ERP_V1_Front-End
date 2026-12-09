@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card, Form, Input, Row, Col, Button, Space, message, Select, DatePicker, ConfigProvider, Alert, Modal } from 'antd'
 import {
-  SaveOutlined, CloseOutlined, CheckOutlined, UploadOutlined, SendOutlined, CloseCircleFilled,
+  SaveOutlined, CloseOutlined, CheckOutlined, UploadOutlined, SendOutlined, CloseCircleFilled, EditOutlined,
   FileOutlined, FileImageOutlined, FileExcelOutlined, FilePdfOutlined, PrinterOutlined,
 } from '@ant-design/icons'
 import axios from 'axios'
@@ -46,19 +46,24 @@ const formatSize = (bytes: number) => {
 const cardStyle: React.CSSProperties = { borderRadius: 12, border: 'none', boxShadow: '0 2px 12px rgba(15,45,94,0.08)' }
 const toDate = (d?: Dayjs | null) => (d ? d.format('YYYY-MM-DD') : null)
 
-// Same page for create (no id), edit (/memo-pd/:id/edit, creator while DRAFT / PENDING_APPROVAL / REJECTED, like Memo) and view (/memo-pd/:id).
+// Same page for create (no id), edit (/memo-pd/:id/edit) and view (/memo-pd/:id). Edit rule is the Memo one: the creator while
+// DRAFT / PENDING_APPROVAL / REJECTED, the assigned approver while PENDING_APPROVAL; APPROVED / CANCELLED are locked.
 const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   const navigate = useNavigate()
   const { id: routeId } = useParams<{ id: string }>()
   const viewOnly = mode === 'view'
   const [searchParams] = useSearchParams()
-  const forApproval = viewOnly && searchParams.get('for_approval') === 'true' // opened from 3.2
+  const fromApproval = searchParams.get('for_approval') === 'true' // opened from 3.2 (kept through แก้ไข)
+  const forApproval = viewOnly && fromApproval
+  const [canEditDoc, setCanEditDoc] = useState(false)
   const [canApprove, setCanApprove] = useState(false)
   const [canFillIc, setCanFillIc] = useState(false) // approver of an APPROVED document: records block 3 after the goods are received
   const [rejectReason, setRejectReason] = useState<string | null>(null) // reason shown on a REJECTED document
   const [rejectOpen, setRejectOpen] = useState(false)
   const [rejectText, setRejectText] = useState('')
   const backUrl = forApproval ? '/memo-pd/approval' : '/memo-pd'
+  // leaving the edit page: an approver goes back to the document they were deciding on
+  const afterEditUrl = fromApproval ? `/memo-pd/${routeId}?for_approval=true` : '/memo-pd'
   const [loading, setLoading] = useState(false)
   const [existing, setExisting] = useState<ExistingFile[]>([])
   const [removeIds, setRemoveIds] = useState<number[]>([])
@@ -148,6 +153,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
         setDocNo(d.memo_pd_no ?? '')
         setDocStatus(d.status ?? '')
         setCanApprove(!!d.can_approve)
+        setCanEditDoc(!!d.can_edit)
         setCanFillIc(viewOnly && !!d.can_fill_ic)
         setRejectReason(d.reject_reason ?? null)
         setPrintMeta({
@@ -240,7 +246,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
         setExisting(saved?.attachments ?? [])
         setRemoveIds([])
       } else if (routeId) {
-        navigate('/memo-pd')
+        navigate(afterEditUrl)
       } else {
         // submitted: start a fresh form for the next document
         form.resetFields()
@@ -299,7 +305,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
         <Col xs={24} md={8}>
           {/* requester = the logged-in user, filled automatically and not editable (the server stamps it) */}
           <Form.Item label="ผู้จัดทำ MEMO PD">
-            <Input disabled value={requesterName} />
+            <Input disabled value={printMeta.preparedBy || requesterName} />
           </Form.Item>
         </Col>
         <Col xs={24} md={8}>
@@ -440,17 +446,19 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       items: savedItems.map((r, i) => {
         const metal = r.item_type !== 'SUPPORT_FITTING'
         const actual = metal ? calcScrapPctActual(r) : null
+        // number + unit in one cell, e.g. "28.03 kg."
+        const withUnit = (n?: number | null, u?: string | null) => (metal && n != null ? `${num(n)}${u ? ` ${u}.` : ''}` : '')
         return {
           no: i + 1,
           desc: r.mat_name,
           qty: num(r.qty),
           unit: r.unit,
-          netBom: metal ? num(r.net_bom) : '',
-          netBomUnit: metal && r.net_bom != null ? r.net_bom_unit ?? '' : '',
+          fullWeight: withUnit(r.full_weight, r.full_weight_unit ?? r.net_bom_unit),
+          netBom: withUnit(r.net_bom, r.net_bom_unit),
+          scrapPlan: withUnit(r.scrap_qty_plan, r.scrap_qty_plan_unit ?? r.full_weight_unit ?? r.net_bom_unit),
           dept: WORK_GROUPS.find((g) => g.value === r.dept_code)?.label ?? '',
           scrapPct: metal ? `${calcScrapPct(r).toFixed(2)}%` : '',
-          usedQty: metal && r.used_qty != null ? `${num(r.used_qty, 2)} ${r.used_qty_unit ?? ''}`.trim() : '',
-          scrapQty: metal && r.scrap_qty != null ? `${num(r.scrap_qty, 2)} ${r.scrap_qty_unit ?? ''}`.trim() : '',
+          scrapQty: withUnit(r.scrap_qty, r.scrap_qty_unit ?? r.net_bom_unit),
           scrapActual: actual == null ? '' : `${actual.toFixed(2)}%`,
         }
       }),
@@ -466,7 +474,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       background: '#fff', borderRadius: 12, boxShadow: '0 2px 12px rgba(15,45,94,0.08)', border: 'none',
     }}>
       <Space>
-        <Button icon={<CloseOutlined />} onClick={() => (routeId ? navigate('/memo-pd') : navigate(-1))}>ยกเลิก</Button>
+        <Button icon={<CloseOutlined />} onClick={() => (routeId ? navigate(afterEditUrl) : navigate(-1))}>ยกเลิก</Button>
         {/* once it has left DRAFT (pending / rejected) there is no draft to save: only the normal save, status is kept */}
         {(!docStatus || docStatus === 'DRAFT') && (
           <Button icon={<SaveOutlined />} loading={saving} onClick={() => handleSave('draft')}>บันทึกร่าง</Button>
@@ -531,6 +539,9 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
     <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 24, padding: '16px 24px', background: '#fff', borderRadius: 12, boxShadow: '0 2px 12px rgba(15,45,94,0.08)' }}>
       <Space>
         <Button icon={<CloseOutlined />} onClick={() => navigate(backUrl)}>ปิด</Button>
+        {canEditDoc && (
+          <Button icon={<EditOutlined />} onClick={() => navigate(`/memo-pd/${routeId}/edit${forApproval ? '?for_approval=true' : ''}`)}>แก้ไข</Button>
+        )}
         {canFillIc && (
           <Button type="primary" icon={<SaveOutlined />} loading={saving} onClick={saveIc}>บันทึกข้อมูลการเบิกใช้</Button>
         )}

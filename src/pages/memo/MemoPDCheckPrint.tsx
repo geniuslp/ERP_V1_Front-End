@@ -14,13 +14,14 @@ export interface MemoPDCheckItem {
   desc: string
   qty: string        // ปริมาณรวม
   unit: string
-  netBom: string     // ปริมาณตามแบบ (blank for Support Fitting)
-  netBomUnit: string
-  dept: string
+  // the quantities below carry their unit in the same cell; all blank for Support Fitting
+  fullWeight: string // น้ำหนักเต็ม/ความยาวเต็ม
+  netBom: string     // ปริมาณตามแบบ
+  scrapPlan: string  // ปริมาณ scrap ตามประเมิน
   scrapPct: string   // % ค่าเผื่อ + scrap
-  usedQty: string    // ปริมาณที่เบิกใช้
-  scrapQty: string   // ปริมาณ scrap
+  scrapQty: string   // ปริมาณ scrap จริง
   scrapActual: string // % scrap จริง
+  dept: string
 }
 
 export interface MemoPDCheckData {
@@ -72,29 +73,34 @@ const CSS = `
   .mpc-tbl th{font-weight:700;text-align:center;vertical-align:middle;background:#f3f4f6;}
   .mpc-r{text-align:right;}
   .mpc-c{text-align:center;}
+  .mpc-hl{background:#ffff00;}
   .mpc-sign{display:flex;justify-content:space-around;margin-top:auto;padding-top:8mm;font-size:13pt;text-align:center;}
   .mpc-sign > div{width:70mm;}
   .mpc-line{border-bottom:1px dotted #000;height:12mm;margin-bottom:1mm;display:flex;flex-direction:column;justify-content:flex-end;padding-bottom:1mm;}
 `
 
-// ลำดับ | รายละเอียด | ปริมาณรวม | หน่วย | ปริมาณตามแบบ | หน่วย | แผนก | % ค่าเผื่อ+scrap | เบิกใช้ | scrap | scrap จริง
+// ลำดับ | รายละเอียด | ปริมาณรวม | หน่วย | น้ำหนักเต็ม | ตามแบบ | scrap ประเมิน | % ค่าเผื่อ+scrap | scrap จริง | % scrap จริง | แผนก
 const COLS = (
   <colgroup>
     <col style={{ width: '11mm' }} /><col />
-    <col style={{ width: '22mm' }} /><col style={{ width: '14mm' }} />
-    <col style={{ width: '24mm' }} /><col style={{ width: '14mm' }} />
-    <col style={{ width: '38mm' }} /><col style={{ width: '23mm' }} />
-    <col style={{ width: '23mm' }} /><col style={{ width: '22mm' }} /><col style={{ width: '20mm' }} />
+    <col style={{ width: '18mm' }} /><col style={{ width: '14mm' }} />
+    <col style={{ width: '25mm' }} /><col style={{ width: '22mm' }} /><col style={{ width: '25mm' }} />
+    <col style={{ width: '30mm' }} /><col style={{ width: '22mm' }} /><col style={{ width: '26mm' }} />
+    <col style={{ width: '32mm' }} />
   </colgroup>
 )
 const THEAD = (
   <thead>
     <tr>
       <th>ลำดับ</th><th>รายละเอียด</th>
-      <th>ปริมาณรวม</th><th>หน่วย</th>
-      <th>ปริมาณตามแบบ</th><th>หน่วย</th>
-      <th>แผนก</th><th>% ค่าเผื่อ + scrap</th>
-      <th>ปริมาณที่เบิกใช้</th><th>ปริมาณ scrap</th><th>scrap จริง</th>
+      <th>ปริมาณ<br />รวม</th><th>หน่วย</th>
+      <th>น้ำหนักเต็ม/<br />ความยาวเต็ม</th>
+      <th>ปริมาณ<br />ตามแบบ</th>
+      <th>ปริมาณ Scrap<br />ตามประเมิน</th>
+      <th>% ค่าเผื่อ + Scrap<br />(จากที่ต้องการใช้จริง)</th>
+      <th>ปริมาณ Scrap<br />จริง</th>
+      <th>% Scrap จริง<br />(จากที่เบิกใช้)</th>
+      <th>แผนก</th>
     </tr>
   </thead>
 )
@@ -139,13 +145,13 @@ const Row = ({ r }: { r: MemoPDCheckItem }) => (
     <td>{r.desc}</td>
     <td className="mpc-r">{r.qty}</td>
     <td className="mpc-c">{r.unit}</td>
-    <td className="mpc-r">{r.netBom}</td>
-    <td className="mpc-c">{r.netBomUnit}</td>
-    <td>{r.dept}</td>
+    <td className="mpc-r mpc-hl">{r.fullWeight}</td>
+    <td className="mpc-r mpc-hl">{r.netBom}</td>
+    <td className="mpc-r">{r.scrapPlan}</td>
     <td className="mpc-r">{r.scrapPct}</td>
-    <td className="mpc-r">{r.usedQty}</td>
-    <td className="mpc-r">{r.scrapQty}</td>
+    <td className="mpc-r mpc-hl">{r.scrapQty}</td>
     <td className="mpc-r">{r.scrapActual}</td>
+    <td>{r.dept}</td>
   </tr>
 )
 
