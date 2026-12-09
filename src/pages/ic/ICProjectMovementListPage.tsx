@@ -54,6 +54,10 @@ const ICProjectMovementListPage: React.FC = () => {
   const [chooserOpen, setChooserOpen] = useState(false)
   const [rows, setRows] = useState<MovementRow[]>([])
   const [rowsLoading, setRowsLoading] = useState(false)
+  // Server-side paging: the API returns 20 documents per page (newest first) unless asked otherwise.
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(20)
+  const [total, setTotal] = useState(0)
 
   // Step 1: validate :projectCode and load the project context header.
   useEffect(() => {
@@ -95,10 +99,16 @@ const ICProjectMovementListPage: React.FC = () => {
     const fetchRows = async () => {
       setRowsLoading(true)
       try {
-        const res = await axios.get(`${BASE_URL}/ic/projects/${projectCode}/movements`, { headers: authHeader })
+        const res = await axios.get(`${BASE_URL}/ic/projects/${projectCode}/movements`, {
+          headers: authHeader,
+          params: { page, page_size: pageSize },
+        })
         const raw = res.data?.data ?? res.data
         const list = Array.isArray(raw) ? raw : raw?.data ?? []
-        if (!cancelled) setRows(Array.isArray(list) ? list : [])
+        if (!cancelled) {
+          setRows(Array.isArray(list) ? list : [])
+          setTotal(typeof raw?.total === 'number' ? raw.total : Array.isArray(list) ? list.length : 0)
+        }
       } catch (err: any) {
         if (!cancelled) message.error(err?.response?.data?.message || err?.message || 'โหลดรายการเอกสารไม่สำเร็จ')
       } finally {
@@ -110,7 +120,7 @@ const ICProjectMovementListPage: React.FC = () => {
       cancelled = true
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [projectCode])
+  }, [projectCode, page, pageSize])
 
   // Chooser pick -> create page with doc_type preset (merged into the existing query string,
   // which carries prepared_by).
@@ -128,7 +138,7 @@ const ICProjectMovementListPage: React.FC = () => {
       title: 'No',
       key: 'no',
       width: 60,
-      render: (_: unknown, __: MovementRow, index: number) => index + 1,
+      render: (_: unknown, __: MovementRow, index: number) => (page - 1) * pageSize + index + 1,
     },
     {
       title: 'เลขที่เอกสาร',
@@ -244,7 +254,18 @@ const ICProjectMovementListPage: React.FC = () => {
             onClick: () => goToDetail(record.id),
             style: { cursor: 'pointer' },
           })}
-          pagination={false}
+          pagination={{
+            current: page,
+            pageSize,
+            total,
+            showSizeChanger: true,
+            pageSizeOptions: ['20', '50', '100'],
+            showTotal: (t: number) => `ทั้งหมด ${t} รายการ`,
+            onChange: (p: number, s: number) => {
+              setPage(s !== pageSize ? 1 : p)
+              setPageSize(s)
+            },
+          }}
           locale={{ emptyText: 'ยังไม่มีเอกสาร — กด "สร้างใบใหม่" เพื่อเริ่มสร้างเอกสารตัดเบิก/โอน' }}
         />
       </Card>

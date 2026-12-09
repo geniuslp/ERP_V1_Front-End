@@ -54,7 +54,7 @@ export const JOB_TYPES: JobTypeOption[] = [
   { code: 'FS', label: 'FS - Stock FAC-S', filterSubjectCodes: ['F'], filterJobCode: 'S' },
   // TBD — waiting on backend query result for the correct subject_code.
   { code: 'FP', label: 'FP - Stock FAC-P', filterSubjectCodes: ['F'], filterJobCode: 'P' },
-  { code: 'FB', label: 'FB - Stock FAC-BO', filterSubjectCodes: ['F'], filterJobCode: 'B' },
+  { code: 'FB', label: 'FB - Stock FAC-B', filterSubjectCodes: ['F'], filterJobCode: 'B' },
   { code: 'DE', label: 'DE - Dead Stock', filterSubjectCodes: null, filterJobCode: null },
   { code: 'RE', label: 'RE - Return Project', filterSubjectCodes: null, filterJobCode: null },
   { code: 'G', label: 'G - General Code', filterSubjectCodes: ['OH'], filterJobCode: 'G' },

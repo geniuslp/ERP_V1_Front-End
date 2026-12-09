@@ -1,7 +1,7 @@
 import PanelTabs from '@/components/common/PanelTabs'
-import React, { useEffect, useState, useCallback, useMemo } from 'react'
-import { Modal, Table, Button, Space, Empty, Input, Form, Popconfirm, message, Tag, Typography, Switch } from 'antd'
-import { PlusOutlined, EditOutlined, StopOutlined } from '@ant-design/icons'
+import React, { useEffect, useState, useCallback, useMemo, useRef } from 'react'
+import { Modal, Table, Button, Space, Empty, Input, Select, Form, Popconfirm, message, Tag, Typography, Switch } from 'antd'
+import { PlusOutlined, EditOutlined, StopOutlined, SearchOutlined } from '@ant-design/icons'
 import axios from 'axios'
 import { useAppSelector } from '@/store'
 import type { FormInstance } from 'antd'
@@ -92,6 +92,13 @@ const CostCodeJobTypeModal: React.FC<Props> = ({ open, onClose, jobType }) => {
   const [subgroupsByGroup, setSubgroupsByGroup] = useState<Record<number, SubgroupRow[]>>({})
   const [subgroupsLoading, setSubgroupsLoading] = useState<Record<number, boolean>>({})
   const [expandedKeys, setExpandedKeys] = useState<React.Key[]>([])
+  // Filters: Group -> Subgroup cascade (the Job is the modal itself) + a free-text search.
+  const [filterGroupId, setFilterGroupId] = useState<number | null>(null)
+  const [filterSubgroupId, setFilterSubgroupId] = useState<number | null>(null)
+  const [searchText, setSearchText] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  // Group ids whose subgroups were already requested for search, so a failed fetch is not retried in a loop.
+  const requestedForSearch = useRef<Set<number>>(new Set())
 
   const [addGroupOpen, setAddGroupOpen] = useState(false)
   const [addGroupSaving, setAddGroupSaving] = useState(false)
@@ -189,6 +196,11 @@ const CostCodeJobTypeModal: React.FC<Props> = ({ open, onClose, jobType }) => {
     setGroups([])
     setSubgroupsByGroup({})
     setExpandedKeys([])
+    setFilterGroupId(null)
+    setFilterSubgroupId(null)
+    setSearchText('')
+    setDebouncedSearch('')
+    requestedForSearch.current = new Set()
     setJobId(null)
     setUnbacked(false)
 
@@ -236,6 +248,48 @@ const CostCodeJobTypeModal: React.FC<Props> = ({ open, onClose, jobType }) => {
     const rows = subgroupsByGroup[g.id]
     return !rows || rows.some((r) => !r.is_major)
   })
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchText.trim().toLowerCase()), 300)
+    return () => clearTimeout(t)
+  }, [searchText])
+
+  // Searching needs every group's subgroups, so load the missing ones once.
+  useEffect(() => {
+    if (!debouncedSearch) return
+    groups.forEach((g) => {
+      if (subgroupsByGroup[g.id] === undefined && !requestedForSearch.current.has(g.id)) {
+        requestedForSearch.current.add(g.id)
+        fetchSubgroups(g.id)
+      }
+    })
+  }, [debouncedSearch, groups, subgroupsByGroup, fetchSubgroups])
+
+  const q = debouncedSearch
+  const textMatch = (...vals: (string | undefined)[]) => vals.some((v) => (v ?? '').toLowerCase().includes(q))
+  const normalSubs = (gid: number) => (subgroupsByGroup[gid] ?? []).filter((r) => !r.is_major)
+  const groupMatches = (g: GroupRow) => textMatch(g.group_code, g.group_name)
+  const shownGroups = visibleGroups.filter((g) => {
+    if (filterGroupId && g.id !== filterGroupId) return false
+    if (!q) return true
+    return groupMatches(g) || normalSubs(g.id).some((r) => textMatch(r.subgroup_code, r.subgroup_name))
+  })
+  const subgroupsToShow = (g: GroupRow) =>
+    normalSubs(g.id).filter((r) => {
+      if (filterSubgroupId && g.id === filterGroupId && r.id !== filterSubgroupId) return false
+      if (!q || groupMatches(g)) return true
+      return textMatch(r.subgroup_code, r.subgroup_name)
+    })
+  const filtering = !!(q || filterGroupId)
+  const effectiveExpanded = filtering
+    ? Array.from(new Set<React.Key>([...expandedKeys, ...shownGroups.map((g) => g.id)]))
+    : expandedKeys
+
+  const handleFilterGroup = (id?: number) => {
+    setFilterGroupId(id ?? null)
+    setFilterSubgroupId(null)
+    if (id && subgroupsByGroup[id] === undefined) fetchSubgroups(id)
+  }
 
   const subjectTabItems = useMemo(
     () => subjectCodes.map((code) => ({
@@ -490,9 +544,37 @@ const CostCodeJobTypeModal: React.FC<Props> = ({ open, onClose, jobType }) => {
                 style={{ marginBottom: 4 }}
               />
             )}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              <Select
+                allowClear showSearch
+                placeholder="Group"
+                style={{ width: 200 }}
+                value={filterGroupId ?? undefined}
+                onChange={(v) => handleFilterGroup(v)}
+                optionFilterProp="label"
+                options={visibleGroups.map((g) => ({ value: g.id, label: `${g.group_code} - ${g.group_name}` }))}
+              />
+              <Select
+                allowClear showSearch
+                placeholder="Subgroup"
+                style={{ width: 220 }}
+                disabled={!filterGroupId}
+                value={filterSubgroupId ?? undefined}
+                onChange={(v) => setFilterSubgroupId(v ?? null)}
+                optionFilterProp="label"
+                options={(filterGroupId ? normalSubs(filterGroupId) : []).map((r) => ({ value: r.id, label: `${r.subgroup_code} - ${r.subgroup_name}` }))}
+              />
+              <Input
+                allowClear
+                prefix={<SearchOutlined />}
+                placeholder="ค้นหา รหัส / ชื่อ Group หรือ Subgroup"
+                style={{ width: 280 }}
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
               <Button
                 type="primary" icon={<PlusOutlined />}
+                style={{ marginLeft: 'auto' }}
                 disabled={!jobId}
                 onClick={() => { addGroupForm.resetFields(); setAddGroupOpen(true) }}
               >
@@ -512,18 +594,18 @@ const CostCodeJobTypeModal: React.FC<Props> = ({ open, onClose, jobType }) => {
             <Table
               rowKey="id"
               loading={loading}
-              dataSource={visibleGroups}
+              dataSource={shownGroups}
               columns={groupColumns}
               pagination={false}
               size="small"
               expandable={{
-                expandedRowKeys: expandedKeys,
+                expandedRowKeys: effectiveExpanded,
                 onExpand: handleExpand,
                 expandedRowRender: (record: GroupRow) => (
                   <Table
                     rowKey="id"
                     loading={!!subgroupsLoading[record.id]}
-                    dataSource={(subgroupsByGroup[record.id] ?? []).filter((r) => !r.is_major)}
+                    dataSource={subgroupsToShow(record)}
                     columns={subgroupColumns}
                     onRow={(r: SubgroupRow) => (r.is_head ? { style: { background: '#eff6ff' } } : {})}
                     pagination={false}

@@ -187,6 +187,14 @@ body {
   border-left: 4px solid #8c8c8c !important;
 }
 
+/* Same tints on the mobile card layout of ResponsiveTable (.rt-card replaces the <tr>/<td> structure above). */
+.rt-card.row-tint-green { background: #d9f7be !important; border-left-color: #52c41a !important; }
+.rt-card.row-tint-orange { background: #ffe7ba !important; border-left-color: #fa8c16 !important; }
+.rt-card.row-tint-red { background: #ffccc7 !important; border-left-color: #f5222d !important; }
+.rt-card.row-tint-gray { background: #e5e7eb !important; border-left-color: #8c8c8c !important; }
+.rt-card.pr-row-fulfilled { background: #f0fdf4 !important; }
+.rt-card.pr-row-partial { background: #fefce8 !important; }
+
 /* GRN receiving checklist — unchecked lines are grayed out and excluded
    from the submitted request; the dimming is purely visual. */
 .grn-line-unchecked > td {

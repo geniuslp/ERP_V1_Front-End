@@ -403,6 +403,10 @@ const readFileAsRows = (file: File): Promise<ParsedRow[]> =>
   })
 
 // ── main page ────────────────────────────────────────────────────
+// Stock FAC jobs get their own group on this page; DE / RE are not shown here (kept in JOB_TYPES for legacy labels).
+const FAC_JOB_CODES = ['FS', 'FP', 'FB']
+const HIDDEN_JOB_CODES = ['DE', 'RE']
+
 const CostCodePage: React.FC = () => {
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   // Job Type tile grid → modal state (section a).
@@ -813,24 +817,34 @@ const CostCodePage: React.FC = () => {
             </div>
           </div>
           <div style={{ padding: '16px 20px' }}>
-            <Row gutter={[12, 12]}>
-              {JOB_TYPES.map((jt) => (
-                <Col xs={24} sm={12} md={8} lg={6} key={jt.code}>
-                  <div
-                    onClick={() => setSelectedJobType(jt)}
-                    style={{
-                      border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 16px',
-                      cursor: 'pointer', background: '#fff', transition: 'box-shadow 0.15s, border-color 0.15s',
-                    }}
-                    onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#2563eb'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(37,99,235,0.12)' }}
-                    onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.boxShadow = 'none' }}
-                  >
-                    <Tag color="blue" style={{ margin: 0, fontWeight: 700 }}>{jt.code}</Tag>
-                    <div style={{ marginTop: 6, fontSize: 13, color: '#111827' }}>{jt.label}</div>
-                  </div>
-                </Col>
-              ))}
-            </Row>
+            {[
+              { key: 'main', title: null as string | null, items: JOB_TYPES.filter((jt) => !FAC_JOB_CODES.includes(jt.code) && !HIDDEN_JOB_CODES.includes(jt.code)) },
+              { key: 'fac', title: 'Stock FAC', items: JOB_TYPES.filter((jt) => FAC_JOB_CODES.includes(jt.code)) },
+            ].map((grp) => (
+              <div key={grp.key} style={{ marginTop: grp.title ? 20 : 0 }}>
+                {grp.title && (
+                  <div style={{ fontSize: 13, fontWeight: 600, color: '#6b7280', marginBottom: 10 }}>{grp.title}</div>
+                )}
+                <Row gutter={[12, 12]}>
+                  {grp.items.map((jt) => (
+                    <Col xs={24} sm={12} md={8} lg={6} key={jt.code}>
+                      <div
+                        onClick={() => setSelectedJobType(jt)}
+                        style={{
+                          border: '1px solid #e5e7eb', borderRadius: 10, padding: '14px 16px',
+                          cursor: 'pointer', background: '#fff', transition: 'box-shadow 0.15s, border-color 0.15s',
+                        }}
+                        onMouseEnter={(e) => { e.currentTarget.style.borderColor = '#2563eb'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(37,99,235,0.12)' }}
+                        onMouseLeave={(e) => { e.currentTarget.style.borderColor = '#e5e7eb'; e.currentTarget.style.boxShadow = 'none' }}
+                      >
+                        <Tag color="blue" style={{ margin: 0, fontWeight: 700 }}>{jt.code}</Tag>
+                        <div style={{ marginTop: 6, fontSize: 13, color: '#111827' }}>{jt.label}</div>
+                      </div>
+                    </Col>
+                  ))}
+                </Row>
+              </div>
+            ))}
           </div>
         </div>
 

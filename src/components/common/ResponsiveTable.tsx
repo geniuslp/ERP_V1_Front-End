@@ -55,7 +55,7 @@ function ResponsiveTable<T extends AnyRec>(props: TableProps<T>) {
 
   if (!isMobile) return <Table<T> {...props} />
 
-  const { columns = [], dataSource = [], loading, rowKey, pagination, onRow, locale } = props
+  const { columns = [], dataSource = [], loading, rowKey, pagination, onRow, locale, rowClassName } = props
   const cols = flatten(columns as any[]).filter((c) => !c.hidden)
   const idxCol = cols.find(isIndexCol)
   const actionCols = cols.filter((c) => c !== idxCol && isActionCol(c))
@@ -96,6 +96,8 @@ function ResponsiveTable<T extends AnyRec>(props: TableProps<T>) {
               return (
                 <div
                   key={keyOf(r, i)}
+                  // The page's row tint (rowClassName) must show on the card too; index.css maps .rt-card.row-tint-* onto it.
+                  className={`rt-card ${(typeof rowClassName === 'function' ? rowClassName(r, offset + i, 0) : rowClassName) ?? ''}`.trim()}
                   onClick={rowProps?.onClick}
                   style={{
                     background: '#fff',
