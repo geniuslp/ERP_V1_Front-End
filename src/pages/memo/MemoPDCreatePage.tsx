@@ -527,7 +527,10 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           scrap_actual_unit: r.scrap_actual_unit ?? r.net_bom_unit ?? null,
         })),
       }, { headers })
-      setSavedItems(items.map((r) => ({ ...r, used_qty_unit: r.used_qty_unit ?? r.net_bom_unit, scrap_qty_unit: r.scrap_qty_unit ?? r.net_bom_unit })))
+      const saved = items.map((r) => ({ ...r, used_qty_unit: r.used_qty_unit ?? r.net_bom_unit, scrap_qty_unit: r.scrap_qty_unit ?? r.net_bom_unit }))
+      setItems(saved)
+      setSavedItems(saved)
+      setCanFillIc(!!res.data?.data?.can_fill_ic) // false once every Metal row is filled: block 3 locks
       message.success(res.data?.message ?? 'บันทึกเรียบร้อย')
     } catch (err: any) {
       message.error(err?.response?.data?.error || err?.response?.data?.message || err?.message || 'บันทึกไม่สำเร็จ')
