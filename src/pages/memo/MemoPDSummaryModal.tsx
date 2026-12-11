@@ -10,7 +10,7 @@ import MemoPDSummaryPrint, { type MemoPDSummaryData, type MemoPDSummaryRow } fro
 // Opened from the status page: pick whole approved Memo PDs or single items inside them, then print their lines merged by material + department (+ unit, so quantities of
 // different units are never added together).
 
-const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1'
+const BASE_URL = (import.meta as any).env?.VITE_API_URL
 
 interface Doc { id: number; memo_pd_no: string; project_code: string; project_name?: string | null; job_code?: string | null }
 
