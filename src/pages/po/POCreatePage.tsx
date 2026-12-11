@@ -14,7 +14,7 @@ import PageHeader from '@/components/common/PageHeader'
 import PermissionButton from '@/components/common/PermissionButton'
 import DepartmentSelect from '@/components/common/DepartmentSelect'
 import axios from 'axios'
-import { formatApproverOption } from '@/utils/formatApproverOption'
+import { formatApproverOption, NO_APPROVER_WITHIN_LIMIT } from '@/utils/formatApproverOption'
 import dayjs from 'dayjs'
 import { useAppSelector } from '@/store'
 import PurchaseOrderPrint, { type POData } from './PurchaseOrderPrint'
@@ -875,7 +875,6 @@ const POCreatePage: React.FC = () => {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       const raw = res.data?.data ?? res.data
-      console.log('[supplier-debug] raw response:', raw)
       // `?? null`, not `?? undefined` — Ant Design's setFieldsValue silently
       // ignores undefined (treated as "leave unchanged"), which would leave a
       // previously-selected supplier's stale contact info on screen instead
@@ -1691,6 +1690,7 @@ const POCreatePage: React.FC = () => {
                             </div>
                           )}
                           options={approvers}
+                          notFoundContent={approversLoading ? 'กำลังโหลด...' : approvers.length === 0 ? NO_APPROVER_WITHIN_LIMIT : undefined}
                         />
                       </Form.Item>
                     </Col>

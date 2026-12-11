@@ -289,7 +289,6 @@ const SupplierPage: React.FC = () => {
 
   const handleSave = async () => {
     const values = await form.validateFields()
-    console.log('[SupplierPage] handleSave payload:', values) // TEMP DIAGNOSTIC — remove after Issue investigation
     setSaving(true)
     try {
       if (editing) {

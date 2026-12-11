@@ -4,8 +4,6 @@ import type { POData } from '@/pages/po/PurchaseOrderPrint'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL
 
-console.log('BASE_URL:', BASE_URL)
-
 const authHeader = (token: string) => ({
   Authorization: `Bearer ${token}`,
   'Cache-Control': 'no-cache',
@@ -28,6 +26,7 @@ export const poApprovalService = {
       // Approval list only: restrict to documents assigned to the current approver.
       my_approvals?: boolean
       po_no?: string
+      flagged?: boolean // only flagged POs
       supplier?: string
       created_by_name?: string
       order_type?: string

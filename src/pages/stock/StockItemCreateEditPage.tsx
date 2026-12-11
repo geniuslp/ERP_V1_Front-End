@@ -42,8 +42,6 @@ const StockItemCreateEditPage: React.FC = () => {
       setLoading(true)
       try {
         const item = await stockService.getItem(accessToken!, id)
-        // Temporary runtime confirmation while verifying the fetch-shape fix — remove once confirmed in prod.
-        console.log('[StockItemCreateEditPage] loaded item:', item)
         form.setFieldsValue({
           matCode: item.matCode,
           itemName: item.itemName,
@@ -81,7 +79,6 @@ const StockItemCreateEditPage: React.FC = () => {
       }
       if (isEdit && id) {
         const updated = await stockService.updateItem(accessToken!, id, payload)
-        console.log('[StockItemCreateEditPage] save response:', updated)
         message.success('Item updated')
         navigate('/stock/items')
       } else {

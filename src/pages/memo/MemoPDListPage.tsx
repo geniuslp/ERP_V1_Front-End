@@ -2,7 +2,7 @@ import TableScrollEnd from '@/components/common/TableScrollEnd'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button, Card, DatePicker, Input, Popconfirm, Select, Space, Tag, Tooltip, message } from 'antd'
-import { DeleteOutlined, EditOutlined, EyeOutlined, ReloadOutlined, SearchOutlined } from '@ant-design/icons'
+import { DeleteOutlined, EditOutlined, EyeOutlined, ReloadOutlined, SearchOutlined, PrinterOutlined } from '@ant-design/icons'
 import axios from 'axios'
 import dayjs from 'dayjs'
 import { Resizable, type ResizeCallbackData } from 'react-resizable'
@@ -10,7 +10,10 @@ import 'react-resizable/css/styles.css'
 import PageHeader from '@/components/common/PageHeader'
 import DateTimeText from '@/components/common/DateTimeText'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
+import RowTintLegend from '@/components/common/RowTintLegend'
+import { ROW_TINT_CLASS, ROW_TINT_SWATCH } from '@/constants/rowTint'
 import { useAppSelector } from '@/store'
+import MemoPDSummaryModal from './MemoPDSummaryModal'
 
 // Memo > 2. ตรวจสอบสถานะ > 2.2 (Production) — menu MENU_MEMO_PD_LIST, API GET/DELETE /memo-pd (+ GET/PUT /memo-pd/:id).
 // Modelled on MemoListPage (same filters, resizable columns, scroll, pagination). First column = จัดการ (ดู / แก้ไข / ลบ), then No.
@@ -29,6 +32,7 @@ interface Row {
   requested_by_name: string | null
   approver_name: string | null
   status: string
+  progress?: 'APPROVED' | 'RECEIVED' | 'DONE'
   created_at: string
   approved_at: string | null
   remark: string | null
@@ -42,6 +46,16 @@ const STATUS_LABEL: Record<string, { text: string; color: string }> = {
   APPROVED: { text: 'อนุมัติแล้ว', color: 'green' },
   REJECTED: { text: 'ถูกปฏิเสธ', color: 'red' },
   CANCELLED: { text: 'ยกเลิก', color: 'default' },
+}
+
+// Row tint (status page only): draft / cancelled plain, waiting approval gray, approved blue, goods received by IC
+// orange, everything recorded green, rejected red. `progress` comes from GET /memo-pd for APPROVED rows.
+const PROGRESS_TINT = { APPROVED: ROW_TINT_CLASS.blue, RECEIVED: ROW_TINT_CLASS.orange, DONE: ROW_TINT_CLASS.green }
+const rowTint = (r: Row): string => {
+  if (r.status === 'PENDING_APPROVAL') return ROW_TINT_CLASS.gray
+  if (r.status === 'REJECTED') return ROW_TINT_CLASS.red
+  if (r.status === 'APPROVED') return PROGRESS_TINT[r.progress ?? 'APPROVED']
+  return ''
 }
 
 // Same react-resizable pattern as MemoListPage.tsx (no shared component exists).
@@ -81,6 +95,7 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
   const headers = useMemo(() => ({ Authorization: `Bearer ${accessToken}` }), [accessToken])
   const [rows, setRows] = useState<Row[]>([])
   const [loading, setLoading] = useState(false)
+  const [summaryOpen, setSummaryOpen] = useState(false)
   const [search, setSearch] = useState('')
   // 3.2 (approval): only documents assigned to me, defaulting to the ones still waiting
   const [status, setStatus] = useState<string | undefined>(approval ? 'PENDING_APPROVAL' : undefined)
@@ -178,7 +193,8 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
         breadcrumbs={[{ title: 'หน้าหลัก' }, { title: 'ใบบันทึกขอซื้อ (Memo)' }, { title: approval ? 'อนุมัติใบบันทึก (Production)' : 'ตรวจสอบสถานะ (Production)' }]}
       />
       <Card style={cardStyle}>
-        <Space style={{ marginBottom: 16, width: '100%', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+        <Space style={{ flexWrap: 'wrap' }}>
           <Input
             placeholder="ค้นหาเลขที่ Memo PD / รหัสโครงการ" value={search} onChange={(e) => setSearch(e.target.value)}
             onPressEnter={fetchData} style={{ width: 240 }} allowClear
@@ -191,6 +207,21 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
           <Button type="primary" icon={<SearchOutlined />} onClick={fetchData}>ค้นหา</Button>
           <Button icon={<ReloadOutlined />} onClick={handleReset}>รีเซต</Button>
         </Space>
+        {!approval && <Button icon={<PrinterOutlined />} style={{ marginLeft: 'auto' }} onClick={() => setSummaryOpen(true)}>ใบตรวจ Scrap (Step 3)</Button>}
+        </div>
+
+        {!approval && (
+          <RowTintLegend
+            items={[
+              { color: '#ffffff', borderColor: '#d9d9d9', label: 'ร่าง' },
+              { ...ROW_TINT_SWATCH.gray, label: 'รออนุมัติ' },
+              { ...ROW_TINT_SWATCH.blue, label: 'อนุมัติแล้ว' },
+              { ...ROW_TINT_SWATCH.orange, label: 'IC รับของครบแล้ว' },
+              { ...ROW_TINT_SWATCH.green, label: 'เสร็จทั้งหมด' },
+              { ...ROW_TINT_SWATCH.red, label: 'ถูกปฏิเสธ' },
+            ]}
+          />
+        )}
 
         <TableScrollEnd>
           <ResponsiveTable
@@ -199,6 +230,7 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
             columns={columns}
             components={{ header: { cell: ResizableTitle } }}
             dataSource={rows}
+            rowClassName={(r: Row) => (approval ? '' : rowTint(r))}
             size="small"
             scroll={{ x: 1650 }}
             pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 10, showSizeChanger: true, showTotal: (total: number) => `ทั้งหมด ${total} รายการ` }}
@@ -206,6 +238,7 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
           />
         </TableScrollEnd>
       </Card>
+      {!approval && <MemoPDSummaryModal open={summaryOpen} onClose={() => setSummaryOpen(false)} />}
     </div>
   )
 }

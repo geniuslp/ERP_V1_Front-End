@@ -9,7 +9,7 @@ import axios from 'axios'
 import dayjs, { type Dayjs } from 'dayjs'
 import PageHeader from '@/components/common/PageHeader'
 import PanelTabs from '@/components/common/PanelTabs'
-import MemoPDItemsTab, { type PDItem, WORK_GROUPS, calcScrapPct, calcScrapPctActual } from './MemoPDItemsTab'
+import MemoPDItemsTab, { type PDItem, WORK_GROUPS, calcScrapPct } from './MemoPDItemsTab'
 import MemoPrint, { type MemoData } from './MemoPrint'
 import MemoPDCheckPrint, { type MemoPDCheckData } from './MemoPDCheckPrint'
 import { useProjectOptions } from '@/hooks/useProjectOptions'
@@ -163,7 +163,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           approvedAt: d.status === 'APPROVED' && d.approved_at ? dayjs(d.approved_at).format('DD/MM/YYYY') : '',
         })
         form.setFieldsValue({
-          project_code: d.project_code, job_code: d.job_code ?? undefined, delivery_place: d.delivery_place ?? undefined,
+          project_code: d.project_code, job_code: d.job_code ?? undefined, delivery_place: d.delivery_place ?? undefined, job_ref: d.job_ref ?? undefined,
           received_drawing_date: d.received_drawing_date ? dayjs(d.received_drawing_date) : undefined,
           need_date: d.need_date ? dayjs(d.need_date) : undefined,
           site_delivery_date: d.site_delivery_date ? dayjs(d.site_delivery_date) : undefined,
@@ -194,6 +194,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       project_code: v.project_code,
       job_code: v.job_code ?? null,
       delivery_place: v.delivery_place ?? null,
+      job_ref: v.job_ref ?? null,
       received_drawing_date: toDate(v.received_drawing_date),
       need_date: toDate(v.need_date),
       site_delivery_date: toDate(v.site_delivery_date),
@@ -279,12 +280,15 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           </Form.Item>
         </Col>
         <Col xs={24} md={8}>
+          <Form.Item name="job_ref" label="Job">
+            <Input placeholder="ระบุ Job" maxLength={100} />
+          </Form.Item>
+        </Col>
+        <Col xs={24} md={8}>
           <Form.Item name="delivery_place" label="ผู้ขอผลิตชิ้นงาน">
             <Input placeholder="ระบุชื่อ" maxLength={255} />
           </Form.Item>
         </Col>
-      </Row>
-      <Row gutter={16}>
         <Col xs={24} md={8}>
           <Form.Item name="received_drawing_date" label="วันที่ได้รับแบบ">
             <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
@@ -300,8 +304,6 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
             <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" disabledDate={(d) => d.isBefore(dayjs(), 'day')} />
           </Form.Item>
         </Col>
-      </Row>
-      <Row gutter={16}>
         <Col xs={24} md={8}>
           {/* requester = the logged-in user, filled automatically and not editable (the server stamps it) */}
           <Form.Item label="ผู้จัดทำ MEMO PD">
@@ -421,14 +423,30 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   // SAVED for every Metal row (Qty ที่เบิกใช้ + Scrap Qty; the note is optional; Support Fitting has no block 3).
   const icComplete = docStatus === 'APPROVED'
     && savedItems.filter((r) => r.item_type !== 'SUPPORT_FITTING').every((r) => r.used_qty != null && r.scrap_qty != null)
-  const handleCheckPrint = () => {
+  const handleCheckPrint = (sheet?: 'PD') => {
     const v = form.getFieldsValue()
     const fmtDate = (d?: Dayjs | null) => (d ? d.format('DD/MM/YYYY') : '')
     const num = (n?: number | null, min = 0) => (n == null ? '' : n.toLocaleString('th-TH', { minimumFractionDigits: min, maximumFractionDigits: 4 }))
     const prow = projectRows.find((r) => r.project_code === v.project_code)
     const jobCode: string | undefined = v.job_code
     const approved = !!printMeta.approvedAt
+    // "รวม" of one column over the Metal rows, kept per unit: "55 kg." or "28 kg. + 6 m."
+    const sumByUnit = (pick: (r: PDItem) => [number | null | undefined, string | null | undefined]) => {
+      const m = new Map<string, number>()
+      savedItems.filter((r) => r.item_type !== 'SUPPORT_FITTING').forEach((r) => {
+        const [n, u] = pick(r)
+        if (n != null) m.set(u ?? '', (m.get(u ?? '') ?? 0) + n)
+      })
+      return [...m].map(([u, n]) => `${num(n)}${u ? ` ${u}.` : ''}`).join(' + ')
+    }
     setCheckPrintData({
+      totals: sheet === 'PD' ? undefined : {
+        fullWeight: sumByUnit((r) => [r.full_weight, r.full_weight_unit ?? r.net_bom_unit]),
+        netBom: sumByUnit((r) => [r.net_bom, r.net_bom_unit]),
+        scrapPlan: sumByUnit((r) => [r.scrap_qty_plan, r.scrap_qty_plan_unit ?? r.full_weight_unit ?? r.net_bom_unit]),
+      },
+      sheet,
+      jobRef: v.job_ref ?? '',
       memoNo: docNo,
       projectName: v.project_code ? (prow?.project_name ? `${v.project_code} — ${prow.project_name}` : v.project_code) : '',
       jobLabel: jobCode ? (jobNames[jobCode] ? `${jobCode} — ${jobNames[jobCode]}` : jobCode) : '',
@@ -445,7 +463,6 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       status: docStatus || 'DRAFT',
       items: savedItems.map((r, i) => {
         const metal = r.item_type !== 'SUPPORT_FITTING'
-        const actual = metal ? calcScrapPctActual(r) : null
         // number + unit in one cell, e.g. "28.03 kg."
         const withUnit = (n?: number | null, u?: string | null) => (metal && n != null ? `${num(n)}${u ? ` ${u}.` : ''}` : '')
         return {
@@ -459,7 +476,6 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           dept: WORK_GROUPS.find((g) => g.value === r.dept_code)?.label ?? '',
           scrapPct: metal ? `${calcScrapPct(r).toFixed(2)}%` : '',
           scrapQty: withUnit(r.scrap_qty, r.scrap_qty_unit ?? r.net_bom_unit),
-          scrapActual: actual == null ? '' : `${actual.toFixed(2)}%`,
         }
       }),
     })
@@ -589,7 +605,9 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       <Modal open={printPickOpen} title="เลือกใบที่ต้องการพิมพ์" footer={null} width={420} onCancel={() => setPrintPickOpen(false)}>
         <Space direction="vertical" size={12} style={{ width: '100%', marginTop: 8 }}>
           <Button block size="large" icon={<PrinterOutlined />} onClick={() => pickPrint(handlePrint)}>ใบ Memo PD</Button>
-          <Button block size="large" icon={<PrinterOutlined />} disabled={!icComplete} onClick={() => pickPrint(handleCheckPrint)}>ใบสำหรับตรวจสอบ</Button>
+          <Button block size="large" icon={<PrinterOutlined />} disabled={docStatus !== 'APPROVED'} onClick={() => pickPrint(() => handleCheckPrint('PD'))}>ใบรายการผลิต (Step 2)</Button>
+          {docStatus !== 'APPROVED' && <span style={{ fontSize: 12, color: '#6b7280' }}>Step 2 พิมพ์ได้เมื่อใบนี้อนุมัติแล้ว</span>}
+          <Button block size="large" icon={<PrinterOutlined />} disabled={!icComplete} onClick={() => pickPrint(() => handleCheckPrint())}>ใบสำหรับตรวจสอบ</Button>
           {!icComplete && <span style={{ fontSize: 12, color: '#6b7280' }}>ใบสำหรับตรวจสอบพิมพ์ได้เมื่อบันทึกส่วนที่ 3 (IC) ครบแล้ว</span>}
         </Space>
       </Modal>

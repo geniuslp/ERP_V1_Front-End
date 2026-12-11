@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { Badge, Button, Empty, Popover, Tag } from 'antd'
 import {
-  BellOutlined, BugOutlined, CheckCircleOutlined, CloseCircleOutlined, DollarOutlined, FileSearchOutlined,
+  BellOutlined, BugOutlined, CalendarOutlined, CheckCircleOutlined, CloseCircleOutlined, DollarOutlined, FileSearchOutlined,
 } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import type { AppNotification, NotificationType } from '@/hooks/useNotifications'
@@ -12,6 +12,8 @@ const TYPE_STYLE: Record<NotificationType, { icon: React.ReactNode; color: strin
   REJECTED:         { icon: <CloseCircleOutlined />, color: '#dc2626', bg: '#fee2e2' },
   FINANCE_PAYABLE:  { icon: <DollarOutlined />, color: '#1d4ed8', bg: '#dbeafe' },
   ERP_ISSUE:        { icon: <BugOutlined />, color: '#7c3aed', bg: '#ede9fe' },
+  CALENDAR_ONSITE:  { icon: <CalendarOutlined />, color: '#7c3aed', bg: '#ede9fe' },
+  CALENDAR_PAID:    { icon: <DollarOutlined />, color: '#7c3aed', bg: '#ede9fe' },
 }
 
 interface Props {
@@ -43,6 +45,7 @@ const NotificationBell: React.FC<Props> = ({ items, attention, unread, pendingTo
         ) : (
           items.map((n) => {
             const st = TYPE_STYLE[n.type] ?? TYPE_STYLE.APPROVAL_REQUEST
+            const fromCalendar = n.type === 'CALENDAR_ONSITE' || n.type === 'CALENDAR_PAID' // whole row light purple
             return (
               <div
                 key={n.id}
@@ -52,8 +55,8 @@ const NotificationBell: React.FC<Props> = ({ items, attention, unread, pendingTo
                 onKeyDown={(e) => { if (e.key === 'Enter') { setOpen(false); onOpen(n) } }}
                 style={{
                   display: 'flex', gap: 10, padding: '10px 12px', cursor: n.link ? 'pointer' : 'default',
-                  background: n.pending ? '#fff7e6' : n.is_read ? 'transparent' : '#f0f7ff', borderBottom: '1px solid #eef2f7',
-                  borderLeft: n.pending ? '3px solid #d97706' : '3px solid transparent',
+                  background: fromCalendar ? '#f3e8ff' : n.pending ? '#fff7e6' : n.is_read ? 'transparent' : '#f0f7ff', borderBottom: '1px solid #eef2f7',
+                  borderLeft: fromCalendar ? '3px solid #a78bfa' : n.pending ? '3px solid #d97706' : '3px solid transparent',
                 }}
               >
                 <div style={{

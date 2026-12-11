@@ -44,13 +44,8 @@ const StockItemImageGallery: React.FC<Props> = ({ itemId }) => {
   }, [itemId])
 
   const handleUploaded = (uploaded: StockItemImage[]) => {
-    // TEMP DEBUG — remove once the "gallery doesn't refresh" report is confirmed/resolved.
-    // eslint-disable-next-line no-console
-    console.log('[gallery] handleUploaded called with:', uploaded)
     setImages((prev) => {
       const next = [...prev, ...uploaded]
-      // eslint-disable-next-line no-console
-      console.log('[gallery] images state before/after:', prev.length, '->', next.length)
       return next
     })
   }

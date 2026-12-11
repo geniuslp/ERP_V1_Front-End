@@ -20,11 +20,13 @@ export interface MemoPDCheckItem {
   scrapPlan: string  // ปริมาณ scrap ตามประเมิน
   scrapPct: string   // % ค่าเผื่อ + scrap
   scrapQty: string   // ปริมาณ scrap จริง
-  scrapActual: string // % scrap จริง
   dept: string
 }
 
 export interface MemoPDCheckData {
+  // 'PD' = the Step 2 sheet of this one document: same layout without % ค่าเผื่อ and the actual-scrap columns
+  sheet?: 'PD'
+  jobRef?: string // "Job" typed on the form, printed on the project line
   memoNo: string
   projectName: string
   jobLabel: string
@@ -40,6 +42,7 @@ export interface MemoPDCheckData {
   approvedAt: string
   status: string        // DRAFT -> watermark
   items: MemoPDCheckItem[]
+  totals?: { fullWeight: string; netBom: string; scrapPlan: string } // "รวม" line of the check sheet
 }
 
 const MM_TO_PX = 96 / 25.4
@@ -79,26 +82,29 @@ const CSS = `
 `
 
 // ลำดับ | รายละเอียด | ปริมาณรวม | หน่วย | น้ำหนักเต็ม | ตามแบบ | scrap ประเมิน | % ค่าเผื่อ+scrap | scrap จริง | % scrap จริง | แผนก
-const COLS = (
+const cols = (pd: boolean) => (
   <colgroup>
     <col style={{ width: '11mm' }} /><col />
     <col style={{ width: '18mm' }} /><col style={{ width: '14mm' }} />
     <col style={{ width: '25mm' }} /><col style={{ width: '22mm' }} /><col style={{ width: '25mm' }} />
-    <col style={{ width: '30mm' }} /><col style={{ width: '22mm' }} /><col style={{ width: '26mm' }} />
+    {!pd && <><col style={{ width: '30mm' }} /><col style={{ width: '22mm' }} /></>}
     <col style={{ width: '32mm' }} />
   </colgroup>
 )
-const THEAD = (
-  <thead>
+const thead = (pd: boolean, ref?: React.Ref<HTMLTableSectionElement>) => (
+  <thead ref={ref}>
     <tr>
       <th>ลำดับ</th><th>รายละเอียด</th>
       <th>ปริมาณ<br />รวม</th><th>หน่วย</th>
       <th>น้ำหนักเต็ม/<br />ความยาวเต็ม</th>
       <th>ปริมาณ<br />ตามแบบ</th>
       <th>ปริมาณ Scrap<br />ตามประเมิน</th>
-      <th>% ค่าเผื่อ + Scrap<br />(จากที่ต้องการใช้จริง)</th>
-      <th>ปริมาณ Scrap<br />จริง</th>
-      <th>% Scrap จริง<br />(จากที่เบิกใช้)</th>
+      {!pd && (
+        <>
+          <th>% ค่าเผื่อ + Scrap<br />(จากที่ต้องการใช้จริง)</th>
+          <th>ปริมาณ Scrap<br />จริง</th>
+        </>
+      )}
       <th>แผนก</th>
     </tr>
   </thead>
@@ -123,13 +129,13 @@ const Head = ({ data, pageNum, totalPages }: { data: MemoPDCheckData; pageNum: n
       </div>
       <div className="mpc-title">
         <div style={{ fontSize: '8pt', fontWeight: 400, color: '#444' }}>Page {pageNum}/{totalPages}</div>
-        MEMO PD (สำหรับตรวจสอบ)
+        {data.sheet === 'PD' ? 'MEMO PD (รายการผลิต)' : 'MEMO PD (สำหรับตรวจสอบ)'}
         <div style={{ fontSize: '13pt', fontWeight: 400 }}>ใบบันทึกขอซื้อ (Production)</div>
         <div style={{ fontSize: '13pt', fontWeight: 700 }}>Memo PD No : {data.memoNo || '-'}</div>
       </div>
     </div>
     <div className="mpc-info">
-      <div><b>โครงการ :</b> {data.projectName || '-'}</div>
+      <div><b>โครงการ :</b> {data.projectName || '-'}<span style={{ marginLeft: '6mm' }}>Job : {data.jobRef || '-'}</span></div>
       <div><b>วันที่ต้องการวัตถุดิบ :</b> {data.needDate || '-'}</div>
       <div><b>ประเภทงาน :</b> {data.jobLabel || '-'}</div>
       <div><b>วันที่กำหนดส่งชิ้นงาน :</b> {data.siteDeliveryDate || '-'}</div>
@@ -138,7 +144,7 @@ const Head = ({ data, pageNum, totalPages }: { data: MemoPDCheckData; pageNum: n
   </>
 )
 
-const Row = ({ r }: { r: MemoPDCheckItem }) => (
+const Row = ({ r, pd }: { r: MemoPDCheckItem; pd: boolean }) => (
   <tr>
     <td className="mpc-c">{r.no}</td>
     <td>{r.desc}</td>
@@ -147,10 +153,24 @@ const Row = ({ r }: { r: MemoPDCheckItem }) => (
     <td className="mpc-r">{r.fullWeight}</td>
     <td className="mpc-r">{r.netBom}</td>
     <td className="mpc-r">{r.scrapPlan}</td>
-    <td className="mpc-r">{r.scrapPct}</td>
-    <td className="mpc-r">{r.scrapQty}</td>
-    <td className="mpc-r">{r.scrapActual}</td>
+    {!pd && (
+      <>
+        <td className="mpc-r">{r.scrapPct}</td>
+        <td className="mpc-r">{r.scrapQty}</td>
+      </>
+    )}
     <td>{r.dept}</td>
+  </tr>
+)
+
+// "รวม" spans ลำดับ … หน่วย; only the three quantity columns are summed (% ค่าเผื่อ and actual scrap are left blank)
+const Total = ({ t }: { t: NonNullable<MemoPDCheckData['totals']> }) => (
+  <tr style={{ fontWeight: 700 }}>
+    <td className="mpc-c" colSpan={4}>รวม</td>
+    <td className="mpc-r">{t.fullWeight}</td>
+    <td className="mpc-r">{t.netBom}</td>
+    <td className="mpc-r">{t.scrapPlan}</td>
+    <td /><td /><td />
   </tr>
 )
 
@@ -177,9 +197,11 @@ const MemoPDCheckPrint: React.FC<{ data: MemoPDCheckData; onReady?: () => void }
   const refHead = useRef<HTMLDivElement>(null)
   const refThead = useRef<HTMLTableSectionElement>(null)
   const refSign = useRef<HTMLDivElement>(null)
+  const refTotal = useRef<HTMLTableSectionElement>(null)
   const refRows = useRef<(HTMLTableSectionElement | null)[]>([])
   const [pages, setPages] = useState<number[][] | null>(null)
   const [logoReady, setLogoReady] = useState(false)
+  const pd = data.sheet === 'PD'
 
   useEffect(() => {
     const s = document.createElement('style')
@@ -207,7 +229,8 @@ const MemoPDCheckPrint: React.FC<{ data: MemoPDCheckData; onReady?: () => void }
       const mm = (el: Element) => el.getBoundingClientRect().height / MM_TO_PX
       const avail = PAGE_H_MM - BOTTOM_BUFFER_MM - mm(refHead.current) - mm(refThead.current)
       const heights = data.items.map((_, i) => (refRows.current[i] ? mm(refRows.current[i]!) : 10))
-      setPages(paginateRows(heights, avail, mm(refSign.current), true))
+      const totalH = refTotal.current ? mm(refTotal.current) : 0
+      setPages(paginateRows(heights, avail, mm(refSign.current) + totalH, true))
     }
     run()
     return () => { cancelled = true }
@@ -225,13 +248,14 @@ const MemoPDCheckPrint: React.FC<{ data: MemoPDCheckData; onReady?: () => void }
       <div className="mpc-portal">
         <div className="mpc-measure">
           <div ref={refHead} style={{ display: 'flow-root' }}><Head data={data} pageNum={1} totalPages={1} /></div>
-          <table className="mpc-tbl">{COLS}<thead ref={refThead}>{THEAD.props.children}</thead></table>
+          <table className="mpc-tbl">{cols(pd)}{thead(pd, refThead)}</table>
           {data.items.map((r, i) => (
             <table key={r.no} className="mpc-tbl">
-              {COLS}
-              <tbody ref={(el) => { refRows.current[i] = el }}><Row r={r} /></tbody>
+              {cols(pd)}
+              <tbody ref={(el) => { refRows.current[i] = el }}><Row r={r} pd={pd} /></tbody>
             </table>
           ))}
+          {data.totals && <table className="mpc-tbl">{cols(pd)}<tbody ref={refTotal}><Total t={data.totals} /></tbody></table>}
           <div ref={refSign} style={{ display: 'flow-root' }}><Sign data={data} /></div>
         </div>
       </div>,
@@ -246,9 +270,12 @@ const MemoPDCheckPrint: React.FC<{ data: MemoPDCheckData; onReady?: () => void }
           {data.status === 'DRAFT' && <div className="mpc-watermark">DRAFT</div>}
           <Head data={data} pageNum={p + 1} totalPages={pages.length} />
           <table className="mpc-tbl">
-            {COLS}
-            {THEAD}
-            <tbody>{idxs.map((i) => <Row key={data.items[i].no} r={data.items[i]} />)}</tbody>
+            {cols(pd)}
+            {thead(pd)}
+            <tbody>
+              {idxs.map((i) => <Row key={data.items[i].no} r={data.items[i]} pd={pd} />)}
+              {p === pages.length - 1 && data.totals && <Total t={data.totals} />}
+            </tbody>
           </table>
           {p === pages.length - 1 && <Sign data={data} />}
         </div>

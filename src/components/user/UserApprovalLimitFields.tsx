@@ -6,6 +6,7 @@ import { Checkbox, Form, InputNumber } from 'antd'
 export const APPROVAL_LIMIT_FIELDS = [
   { docType: 'PO', label: 'วงเงินอนุมัติ PO', amount: 'poLimit', unlimited: 'poUnlimited' },
   { docType: 'PETTY_CASH', label: 'วงเงินอนุมัติ Petty Cash', amount: 'pcLimit', unlimited: 'pcUnlimited' },
+  { docType: 'WO', label: 'วงเงินอนุมัติ WO', amount: 'woLimit', unlimited: 'woUnlimited' },
 ] as const
 
 type Row = { doc_type: string; max_amount: number | null }

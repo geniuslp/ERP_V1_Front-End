@@ -26,7 +26,7 @@ import { numberToThaiText } from '@/utils/thaiBahtText'
 import { WAREHOUSE_PROJECT_CODES } from '@/constants/warehouseProjects'
 import { useJobTypes } from '@/hooks/useJobTypeNames'
 import { isWorkOrderSystemCode } from '@/constants/jobTypes'
-import { formatApproverOption } from '@/utils/formatApproverOption'
+import { formatApproverOption, NO_APPROVER_WITHIN_LIMIT } from '@/utils/formatApproverOption'
 
 // "เจ้าของโครงการ (ผู้ว่าจ้าง)" — only the head-office option is offered; sent as employer_name.
 const EMPLOYER_HEAD_OFFICE = 'บริษัท จีเนียส เอนจิเนียริ่ง (สำนักงานใหญ่) จำกัด'
@@ -113,6 +113,8 @@ const WorkOrderCreatePage: React.FC = () => {
   // Eligible approvers — same endpoint/shape as POCreatePage, doc_type 'WO'.
   const [approvers, setApprovers] = useState<{ value: number; label: string; dept?: string; username?: string; name?: string }[]>([])
   const [approversLoading, setApproversLoading] = useState(false)
+  // Contract value (before VAT): only approvers whose WO limit covers it are listed.
+  const approvalAmount = Number(Form.useWatch('contract_amount', { form, preserve: true })) || 0
   useEffect(() => {
     if (!accessToken) return
     const fetchApprovers = async () => {
@@ -120,7 +122,7 @@ const WorkOrderCreatePage: React.FC = () => {
       try {
         const res = await axios.get(`${BASE_URL}/master/eligible-approvers`, {
           headers: { Authorization: `Bearer ${accessToken}` },
-          params: { doc_type: 'WO' },
+          params: { doc_type: 'WO', amount: approvalAmount },
         })
         const raw = Array.isArray(res.data) ? res.data : res.data?.data?.data ?? res.data?.data ?? []
         const list = Array.isArray(raw) ? raw : []
@@ -138,8 +140,9 @@ const WorkOrderCreatePage: React.FC = () => {
         setApproversLoading(false)
       }
     }
-    fetchApprovers()
-  }, [accessToken])
+    const timer = setTimeout(fetchApprovers, 300) // the amount changes while the user types
+    return () => clearTimeout(timer)
+  }, [accessToken, approvalAmount])
 
   // Two tabs share this one Form instance (tab panes stay mounted via forceRender). In create
   // mode the WO id only exists after the first Tab 1 save; it is kept here instead of navigating
@@ -1285,6 +1288,7 @@ const WorkOrderCreatePage: React.FC = () => {
                                   </div>
                                 )}
                                 options={approvers}
+                                notFoundContent={approversLoading ? 'กำลังโหลด...' : approvers.length === 0 ? NO_APPROVER_WITHIN_LIMIT : undefined}
                               />
                             </Form.Item>
                           </Col>

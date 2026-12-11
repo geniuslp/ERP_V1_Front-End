@@ -17,6 +17,7 @@ export type POStatus =
 export type POReceiveStatus = 'NOT_SENT' | 'SENT' | 'PARTIALLY_RECEIVED' | 'RECEIVED'
 
 export interface POListItem {
+  is_flagged?: boolean // red "important" flag (Supply Chain / admin)
   po_id: number
   po_no: string
   po_date: string

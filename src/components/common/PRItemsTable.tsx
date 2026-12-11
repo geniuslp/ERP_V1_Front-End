@@ -373,7 +373,6 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
       }
       return updated
     })
-    console.log('items after update:', next)
     return next
   })
 }

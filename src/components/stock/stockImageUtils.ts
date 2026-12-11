@@ -40,9 +40,6 @@ export const uploadStockItemImages = async (
       if (evt.total && onProgress) onProgress(Math.round((evt.loaded * 100) / evt.total))
     },
   })
-  // TEMP DEBUG — remove once the "thumbnail doesn't refresh" report is confirmed/resolved.
-  // eslint-disable-next-line no-console
-  console.log('[stock image upload] raw response:', JSON.stringify(res.data, null, 2))
   const uploaded = res.data?.data ?? []
   return Array.isArray(uploaded) ? uploaded : []
 }

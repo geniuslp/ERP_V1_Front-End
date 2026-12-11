@@ -162,7 +162,6 @@ const ICProjectMovementPage: React.FC = () => {
   const lastAcceptedRef = React.useRef<{ job_code?: string; doc_type?: string }>({ doc_type: presetDocType })
 
   const isPosted = String((header as any)?.status ?? (header as any)?.doc_status ?? '').trim().toUpperCase() === 'POSTED'
-  console.log('[ICProjectMovementPage] DEBUG header.status =', header?.status, '| isPosted =', isPosted)
   // No header-update endpoint is known, so once a document exists its header is read-only.
   const headerReadOnly = !!docId
 
@@ -533,7 +532,6 @@ const ICProjectMovementPage: React.FC = () => {
   }
 
   const handleSubmit = () => {
-    console.log('[ICProjectMovementPage] Submit clicked', { docId, status: header?.status, isPosted })
     Modal.confirm({
       title: 'ยืนยันการบันทึก?',
       content: 'หลังจากนี้จะไม่สามารถเพิ่มรายการเพิ่มเติมได้ และจะหักยอดคงเหลือทันที',

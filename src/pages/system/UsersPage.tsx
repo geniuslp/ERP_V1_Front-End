@@ -11,6 +11,7 @@ import { permissionMatrixService } from '@/services/permissionMatrix.service'
 import type { Department } from '@/types/permission.types'
 import SignatureUpload from '@/components/user/SignatureUpload'
 import UserApprovalLimitFields, { formToLimits, limitsToForm } from '@/components/user/UserApprovalLimitFields'
+import UserWarehouseField from '@/components/user/UserWarehouseField'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8080/api/v1'
@@ -48,6 +49,15 @@ const UsersPage: React.FC = () => {
   const [signatureFile, setSignatureFile] = useState<File | null>(null)
   // false = the stored limits could not be loaded, so saving must not overwrite them.
   const [limitsLoaded, setLimitsLoaded] = useState(true)
+
+  const [warehouseOptions, setWarehouseOptions] = useState<{ value: string; label: string }[]>([])
+  // false = the stored warehouses could not be loaded, so saving must not overwrite them.
+  const [warehousesLoaded, setWarehousesLoaded] = useState(true)
+
+  const saveWarehouses = (userId: string, values: { warehouseCodes?: string[]; isScProject?: boolean }) =>
+    axios.put(`${BASE_URL}/users/${userId}/warehouses`,
+      { warehouse_codes: values.warehouseCodes ?? [], is_sc_project: values.isScProject ?? false },
+      { headers: { Authorization: `Bearer ${accessToken}` } })
 
   const saveLimits = (userId: string, values: unknown) =>
     axios.put(`${BASE_URL}/users/${userId}/approval-limits`,
@@ -92,6 +102,9 @@ const UsersPage: React.FC = () => {
     if (!accessToken) return
     permissionMatrixService.getDepartments(accessToken).then(setDepartments).catch(() => {})
     fetchRoles().then(setAllRoles).catch(() => {})
+    axios.get(`${BASE_URL}/master/warehouses`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      .then((res) => setWarehouseOptions((res.data?.data ?? []).map((w: any) => ({ value: w.warehouse_code, label: `${w.warehouse_code} ${w.warehouse_name}` }))))
+      .catch(() => message.error('โหลดรายการคลังไม่สำเร็จ'))
   }, [accessToken])
 
   // Roles for a department come from the backend (it already includes null-dept_code roles);
@@ -110,6 +123,7 @@ const UsersPage: React.FC = () => {
     form.resetFields()
     setSignatureFile(null)
     setLimitsLoaded(true)
+    setWarehousesLoaded(true)
     setOpen(true)
     // No department chosen yet: show every active role (GET /master/roles without dept_code)
     // so company-wide roles (dept_code null) are selectable right away.
@@ -186,8 +200,24 @@ const UsersPage: React.FC = () => {
       message.warning('โหลดวงเงินอนุมัติไม่สำเร็จ จึงยังแก้ไขวงเงินไม่ได้')
     }
 
+    let warehouseCodes: string[] = []
+    let isScProject = false
+    try {
+      const res = await axios.get(`${BASE_URL}/users/${r.id}/warehouses`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+      warehouseCodes = res.data?.data ?? []
+      isScProject = !!res.data?.is_sc_project
+      setWarehousesLoaded(true)
+    } catch {
+      setWarehousesLoaded(false)
+      message.warning('โหลดคลังที่ประจำไม่สำเร็จ จึงยังแก้ไขคลังไม่ได้')
+    }
+
     form.setFieldsValue({
       ...limitValues,
+      warehouseCodes,
+      isScProject,
       username: r.username,
       fullName: r.fullName,
       fullNameTh: r.fullNameTh,
@@ -273,9 +303,6 @@ const UsersPage: React.FC = () => {
             dept_code: values.deptCode,
           }
           const rolesPayload = { role_ids: values.roleIds ?? [] }
-          console.log('[UsersPage] PUT /users/:id payload', profilePayload)
-          console.log('[UsersPage] PUT /users/:id/roles payload', rolesPayload)
-
           let profileFailed = false
           let rolesFailed = false
           let profileErrMsg = ''
@@ -319,6 +346,15 @@ const UsersPage: React.FC = () => {
               await saveLimits(editing.id, values)
             } catch (err: any) {
               message.error(`บันทึกข้อมูลผู้ใช้สำเร็จ แต่บันทึกวงเงินอนุมัติไม่สำเร็จ: ${err?.response?.data?.message || err?.response?.data?.error || err?.message}`)
+              return
+            }
+          }
+
+          if (warehousesLoaded) {
+            try {
+              await saveWarehouses(editing.id, values)
+            } catch (err: any) {
+              message.error(`บันทึกข้อมูลผู้ใช้สำเร็จ แต่บันทึกคลังที่ประจำไม่สำเร็จ: ${err?.response?.data?.message || err?.response?.data?.error || err?.message}`)
               return
             }
           }
@@ -425,6 +461,14 @@ const UsersPage: React.FC = () => {
               await saveLimits(String(newUserId), values)
             } catch {
               message.warning('สร้างผู้ใช้สำเร็จ แต่บันทึกวงเงินอนุมัติไม่สำเร็จ กรุณากำหนดใหม่ในหน้าแก้ไข')
+            }
+          }
+
+          if (newUserId && (values.warehouseCodes?.length || values.isScProject)) {
+            try {
+              await saveWarehouses(String(newUserId), values)
+            } catch {
+              message.warning('สร้างผู้ใช้สำเร็จ แต่บันทึกคลังที่ประจำไม่สำเร็จ กรุณากำหนดใหม่ในหน้าแก้ไข')
             }
           }
 
@@ -548,10 +592,14 @@ const UsersPage: React.FC = () => {
           <Form.Item label="บทบาท" name="roleIds" rules={[{ required: true, type: 'array', min: 1 }]}>
             <Select
               mode="multiple"
-              options={roleOptions.map((r) => ({ value: r.role_id, label: r.role_name }))}
+              // "SC หน้างาน" is no longer assignable (warehouses are picked per user); kept only for a current holder.
+              options={roleOptions
+                .filter((r) => r.role_code !== 'ROLE_SC_SITE' || editing?.roleIds.includes(r.role_id))
+                .map((r) => ({ value: r.role_id, label: r.role_name }))}
               placeholder="เลือกบทบาท"
             />
           </Form.Item>
+          {warehousesLoaded && <UserWarehouseField options={warehouseOptions} />}
           {limitsLoaded && <UserApprovalLimitFields />}
         </Form>
         <SignatureUpload

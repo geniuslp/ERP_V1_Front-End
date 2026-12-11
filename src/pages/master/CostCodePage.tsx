@@ -14,6 +14,7 @@ import * as XLSX from 'xlsx'
 import axios from 'axios'
 import PageHeader from '@/components/common/PageHeader'
 import { useAppSelector } from '@/store'
+import { useNoCopy } from '@/hooks/useNoCopy'
 import { JOB_TYPES, type JobTypeOption } from '@/constants/jobTypes'
 import CostCodeJobTypeModal from './CostCodeJobTypeModal'
 import { formatCostCodeDisplay } from '@/utils/costCode'
@@ -408,6 +409,7 @@ const FAC_JOB_CODES = ['FS', 'FP', 'FB']
 const HIDDEN_JOB_CODES = ['DE', 'RE']
 
 const CostCodePage: React.FC = () => {
+  useNoCopy()
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   // Job Type tile grid → modal state (section a).
   const [selectedJobType, setSelectedJobType] = useState<JobTypeOption | null>(null)
@@ -479,15 +481,6 @@ const CostCodePage: React.FC = () => {
       const list = Array.isArray(rawList) ? rawList : []
       setTotal(res.data?.total ?? res.data?.data?.total ?? list.length)
 
-      if (import.meta.env.DEV && list.length > 0) {
-        // console.debug is filtered out at default DevTools log levels in
-        // some browsers — console.log so this is impossible to miss.
-        // eslint-disable-next-line no-console
-        console.log('[cost-code] RAW record #0 (exact backend shape):', list[0])
-        // eslint-disable-next-line no-console
-        console.log('[cost-code] RAW record #0 keys:', Object.keys(list[0] ?? {}))
-      }
-
       // Backend field names haven't been pinned down yet — read defensively
       // across snake_case / camelCase / nested-object shapes so the group
       // and subgroup filters populate regardless of the exact API contract.
@@ -528,23 +521,6 @@ const CostCodePage: React.FC = () => {
       setActiveCount(mapped.filter((m) => m.isActive).length)
       setSubgroupCount(mapped.filter((m) => m.subgroupCode).length)
 
-      // Diagnostic: the browse-row dropdowns (CostCodeLookupRow) require a
-      // non-empty *Code field to produce any option at all — if `pick()`
-      // above isn't matching the real backend key for a code field (even
-      // though it matches the *Name field fine), this will show empty
-      // strings here and explain why a dropdown has zero options.
-      if (import.meta.env.DEV && mapped.length > 0) {
-        // eslint-disable-next-line no-console
-        console.log('[cost-code] mapped sample (post-pick — check for blank *Code fields):', mapped[0])
-        const blankCodeCounts = {
-          subjectCode: mapped.filter((m) => !m.subjectCode).length,
-          jobCode: mapped.filter((m) => !m.jobCode).length,
-          groupCode: mapped.filter((m) => !m.groupCode).length,
-          subgroupCode: mapped.filter((m) => !m.subgroupCode).length,
-        }
-        // eslint-disable-next-line no-console
-        console.log(`[cost-code] blank-code counts out of ${mapped.length} records:`, blankCodeCounts)
-      }
     } catch {
       message.error('โหลดข้อมูล Cost Code ไม่สำเร็จ')
     } finally {

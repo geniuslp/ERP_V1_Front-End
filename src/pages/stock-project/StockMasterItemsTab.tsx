@@ -247,14 +247,6 @@ const StockMasterItemsTab: React.FC = () => {
         setPreviewRows(merged)
         setPreviewSummary(result.summary)
         setPendingFile(file)
-
-        const notFound = merged.filter((r) => !r.code_found)
-        if (notFound.length > 0) {
-          console.log(
-            `[Import Preview] ${notFound.length} mat_code(s) not found in material_code:`,
-            notFound.map((r) => ({ row_no: r.row_no, mat_code: r.mat_code, description_store: r.description_store })),
-          )
-        }
       } catch (err: any) {
         const errMsg =
           err?.response?.data?.message ||

@@ -1,7 +1,7 @@
 import TableScrollEnd from '../../components/common/TableScrollEnd'
 import React, { useEffect, useState } from 'react'
 import { Card, Table, Button, Space, message, Tag, Typography, Tooltip, Popconfirm, Select, Input } from 'antd'
-import { EyeOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
+import { EyeOutlined, FlagFilled, FlagOutlined, EditOutlined, DeleteOutlined } from '@ant-design/icons'
 import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
@@ -120,6 +120,23 @@ const POHistoryPage: React.FC = () => {
   // Search by supplier (ร้านค้า) name — part of the name, applied on Enter / the search button.
   const [supplierText, setSupplierText] = useState('')
 
+  // Red flag, same rules as the Memo list: column only when the server says can_flag; the header icon shows flagged only.
+  const [canFlag, setCanFlag] = useState(false)
+  const [flaggedOnly, setFlaggedOnly] = useState(false)
+  const toggleFlag = async (record: POListItem) => {
+    const next = !record.is_flagged
+    const apply = (v: boolean) => setItems((prev) => prev.map((i) => (i.po_id === record.po_id ? { ...i, is_flagged: v } : i)))
+    apply(next)
+    try {
+      await axios.patch(`${BASE_URL}/po/${record.po_id}/flag`, { is_flagged: next }, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      })
+    } catch (err: any) {
+      apply(!next)
+      message.error(err?.response?.data?.message || err?.response?.data?.error || 'บันทึกธงไม่สำเร็จ')
+    }
+  }
+
   // Resizable widths for "โครงการ" / "ผู้ขาย" — same pattern as POStatusPage.tsx,
   // not persisted (resets on refresh).
   const [projectColWidth, setProjectColWidth] = useState(PROJECT_COLUMN_DEFAULT_WIDTH)
@@ -167,7 +184,8 @@ const POHistoryPage: React.FC = () => {
   const fetchData = async (p = page, l = limit) => {
     setLoading(true)
     try {
-      const res = await poApprovalService.getList(accessToken, { page: p, page_size: l, order_type: orderTypeFilter, search: searchText || undefined, supplier: supplierText || undefined })
+      const res = await poApprovalService.getList(accessToken, { page: p, page_size: l, order_type: orderTypeFilter, search: searchText || undefined, supplier: supplierText || undefined, flagged: flaggedOnly || undefined })
+      setCanFlag(!!(res.data as { can_flag?: boolean }).can_flag)
       const data = res.data.data
       setItems(Array.isArray(data.data) ? data.data : [])
       setTotal(data.total ?? 0)
@@ -180,7 +198,7 @@ const POHistoryPage: React.FC = () => {
     }
   }
 
-  useEffect(() => { fetchData(page, limit) }, [page, limit, orderTypeFilter, searchText, supplierText])
+  useEffect(() => { fetchData(page, limit) }, [page, limit, orderTypeFilter, searchText, supplierText, flaggedOnly])
 
   const handleDelete = async (poId: number) => {
     try {
@@ -459,6 +477,35 @@ const POHistoryPage: React.FC = () => {
         </Space>
       ),
     },
+    {
+      title: (
+        <Tooltip title={flaggedOnly ? 'แสดงทั้งหมด' : 'แสดงเฉพาะธงแดง'}>
+          <span
+            role="button"
+            onClick={() => { setFlaggedOnly((v) => !v); setPage(1) }}
+            style={{ cursor: 'pointer', fontSize: 18, lineHeight: 1 }}
+          >
+            {flaggedOnly ? <FlagFilled style={{ color: '#dc2626' }} /> : <FlagOutlined style={{ color: '#9ca3af' }} />}
+          </span>
+        </Tooltip>
+      ),
+      key: 'flag',
+      align: 'center' as const,
+      ...resizable('flag', 80),
+      render: (_: unknown, record) => (
+        <Tooltip title={record.is_flagged ? 'เอาธงออก' : 'ติดธงแดง'}>
+          <Button
+            type="text"
+            size="small"
+            aria-label="flag"
+            icon={record.is_flagged
+              ? <FlagFilled style={{ color: '#dc2626', fontSize: 18 }} />
+              : <FlagOutlined style={{ color: '#9ca3af', fontSize: 18 }} />}
+            onClick={() => toggleFlag(record)}
+          />
+        </Tooltip>
+      ),
+    },
   ]
 
   return (
@@ -497,11 +544,11 @@ const POHistoryPage: React.FC = () => {
           rowKey="po_id"
           loading={loading}
           dataSource={items}
-          columns={columns}
+          columns={columns.filter((c) => canFlag || c.key !== 'flag')}
           components={{ header: { cell: ResizableTitle } }}
           rowClassName={(record) => getRowClassName(record)}
           size="small"
-          scroll={{ x: 2930 }}
+          scroll={{ x: 3010 }}
           locale={{ emptyText: 'ไม่พบข้อมูล' }}
           pagination={{
             current: page,

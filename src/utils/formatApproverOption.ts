@@ -7,3 +7,6 @@ export const formatApproverOption = (username: string | null | undefined, id?: n
   console.warn('[approver picker] option has no username, user id:', id)
   return '-'
 }
+
+/** Empty approver list of a document with approval limits (PO, petty cash, WO). */
+export const NO_APPROVER_WITHIN_LIMIT = 'ไม่มีผู้อนุมัติที่วงเงินครอบคลุมยอดนี้ กรุณาติดต่อผู้ดูแลระบบ'

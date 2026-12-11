@@ -3,7 +3,7 @@ import { Modal, Table, Input, Button, Tag, Space } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { SearchOutlined } from '@ant-design/icons'
 import axios from 'axios'
-import { formatApproverOption } from '@/utils/formatApproverOption'
+import { formatApproverOption, NO_APPROVER_WITHIN_LIMIT } from '@/utils/formatApproverOption'
 import { message } from 'antd'
 import { useAppSelector } from '@/store'
 
@@ -153,7 +153,7 @@ const ApproverPickerModal: React.FC<Props> = ({ open, docType, amount, initialSe
         dataSource={filtered}
         columns={columns}
         pagination={{ pageSize: 8, showSizeChanger: false, hideOnSinglePage: true }}
-        locale={{ emptyText: 'ไม่พบผู้อนุมัติ' }}
+        locale={{ emptyText: amount !== undefined && rows.length === 0 ? NO_APPROVER_WITHIN_LIMIT : 'ไม่พบผู้อนุมัติ' }}
         rowSelection={{
           type: 'checkbox',
           hideSelectAll: true,
