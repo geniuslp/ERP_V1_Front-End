@@ -183,6 +183,7 @@ const MemoListPage: React.FC = () => {
           search: search || undefined,
           status:  status  || undefined,
           include_used: 'true', // adds total_lines / taken_lines per memo (row tint = how much has been pulled into PRs)
+          hide_reduced: 'true', // memos reduced to nothing (รายการลดยอด MEMO) leave this page
           date_from: range?.[0] ? range[0].format('YYYY-MM-DD') : undefined,
           date_to:   range?.[1] ? range[1].format('YYYY-MM-DD') : undefined,
         },
