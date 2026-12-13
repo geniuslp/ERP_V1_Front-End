@@ -42,7 +42,7 @@ export interface MemoPDCheckData {
   approvedAt: string
   status: string        // DRAFT -> watermark
   items: MemoPDCheckItem[]
-  totals?: { fullWeight: string; netBom: string; scrapPlan: string } // "รวม" line of the check sheet
+  totals?: { fullWeight: string; netBom: string; scrapPlan: string; scrapActual: string } // "รวม" line of the check sheet
 }
 
 const MM_TO_PX = 96 / 25.4
@@ -69,7 +69,7 @@ const CSS = `
   .mpc-title{text-align:right;font-size:18pt;font-weight:700;color:#02276e;line-height:1.1;}
   .mpc-info{display:grid;grid-template-columns:1fr 1fr;gap:1mm 10mm;font-size:13pt;margin:3mm 0;line-height:1.15;}
   .mpc-info b{display:inline-block;min-width:40mm;}
-  .mpc-note{grid-column:1 / -1;display:flex;}
+  .mpc-note{display:flex;}
   .mpc-note b{flex-shrink:0;margin-right:1mm;}
   .mpc-tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12pt;}
   .mpc-tbl th,.mpc-tbl td{border:1px solid #000;padding:1mm 1.5mm;vertical-align:top;overflow-wrap:anywhere;line-height:1.15;}
@@ -87,7 +87,7 @@ const cols = (pd: boolean) => (
     <col style={{ width: '11mm' }} /><col />
     <col style={{ width: '18mm' }} /><col style={{ width: '14mm' }} />
     <col style={{ width: '25mm' }} /><col style={{ width: '22mm' }} /><col style={{ width: '25mm' }} />
-    {!pd && <><col style={{ width: '30mm' }} /><col style={{ width: '22mm' }} /></>}
+    {!pd && <col style={{ width: '24mm' }} />}
     <col style={{ width: '32mm' }} />
   </colgroup>
 )
@@ -99,12 +99,7 @@ const thead = (pd: boolean, ref?: React.Ref<HTMLTableSectionElement>) => (
       <th>น้ำหนักเต็ม/<br />ความยาวเต็ม</th>
       <th>ปริมาณ<br />ตามแบบ</th>
       <th>ปริมาณ Scrap<br />ตามประเมิน</th>
-      {!pd && (
-        <>
-          <th>% ค่าเผื่อ + Scrap<br />(จากที่ต้องการใช้จริง)</th>
-          <th>ปริมาณ Scrap<br />จริง</th>
-        </>
-      )}
+      {!pd && <th>ปริมาณ Scrap<br />จริง</th>}
       <th>แผนก</th>
     </tr>
   </thead>
@@ -135,11 +130,12 @@ const Head = ({ data, pageNum, totalPages }: { data: MemoPDCheckData; pageNum: n
       </div>
     </div>
     <div className="mpc-info">
-      <div><b>โครงการ :</b> {data.projectName || '-'}<span style={{ marginLeft: '6mm' }}>Job : {data.jobRef || '-'}</span></div>
-      <div><b>วันที่ต้องการวัตถุดิบ :</b> {data.needDate || '-'}</div>
+      <div><b>โครงการ :</b> {data.projectName || '-'}</div>
+      <div><b>Job :</b> {data.jobRef || '-'}</div>
       <div><b>ประเภทงาน :</b> {data.jobLabel || '-'}</div>
-      <div><b>วันที่กำหนดส่งชิ้นงาน :</b> {data.siteDeliveryDate || '-'}</div>
+      <div><b>วันที่ต้องการวัตถุดิบ :</b> {data.needDate || '-'}</div>
       <div className="mpc-note"><b>หมายเหตุ :</b><FormattedNote value={data.note} empty="-" /></div>
+      <div><b>วันที่กำหนดส่งชิ้นงาน :</b> {data.siteDeliveryDate || '-'}</div>
     </div>
   </>
 )
@@ -153,24 +149,20 @@ const Row = ({ r, pd }: { r: MemoPDCheckItem; pd: boolean }) => (
     <td className="mpc-r">{r.fullWeight}</td>
     <td className="mpc-r">{r.netBom}</td>
     <td className="mpc-r">{r.scrapPlan}</td>
-    {!pd && (
-      <>
-        <td className="mpc-r">{r.scrapPct}</td>
-        <td className="mpc-r">{r.scrapQty}</td>
-      </>
-    )}
+    {!pd && <td className="mpc-r">{r.scrapQty}</td>}
     <td>{r.dept}</td>
   </tr>
 )
 
-// "รวม" spans ลำดับ … หน่วย; only the three quantity columns are summed (% ค่าเผื่อ and actual scrap are left blank)
+// "รวม" spans ลำดับ … หน่วย; the four quantity columns are summed per unit
 const Total = ({ t }: { t: NonNullable<MemoPDCheckData['totals']> }) => (
   <tr style={{ fontWeight: 700 }}>
     <td className="mpc-c" colSpan={4}>รวม</td>
     <td className="mpc-r">{t.fullWeight}</td>
     <td className="mpc-r">{t.netBom}</td>
     <td className="mpc-r">{t.scrapPlan}</td>
-    <td /><td /><td />
+    <td className="mpc-r">{t.scrapActual}</td>
+    <td />
   </tr>
 )
 

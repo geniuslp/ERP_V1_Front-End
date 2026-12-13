@@ -445,6 +445,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
         fullWeight: sumByUnit((r) => [r.full_weight, r.full_weight_unit ?? r.net_bom_unit]),
         netBom: sumByUnit((r) => [r.net_bom, r.net_bom_unit]),
         scrapPlan: sumByUnit((r) => [r.scrap_qty_plan, r.scrap_qty_plan_unit ?? r.full_weight_unit ?? r.net_bom_unit]),
+        scrapActual: sumByUnit((r) => [r.scrap_qty, r.scrap_qty_unit ?? r.net_bom_unit]),
       },
       sheet,
       jobRef: v.job_ref ?? '',
