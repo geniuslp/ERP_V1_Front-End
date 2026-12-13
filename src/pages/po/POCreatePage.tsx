@@ -369,6 +369,8 @@ const POCreatePage: React.FC = () => {
           location_code: '',
           project_code: pr.project_code ?? null,
           project_name: pr.project_name ?? null,
+          memo_no: pr.memo_no ?? null,
+          memo_pd_no: pr.memo_pd_no ?? null,
           remarks: null,
           pr_date: pr.created_at,
           // Not returned by /po/available-prs (a lightweight dropdown-only

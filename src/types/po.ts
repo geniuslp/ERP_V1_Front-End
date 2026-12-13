@@ -289,6 +289,11 @@ export interface AvailablePR {
   project_code?: string | null
   project_name?: string | null
   created_at: string
+  // Memo the PR was opened from: project Memo (memo_*) or Memo PD of Production (memo_pd_*)
+  memo_id?: number | null
+  memo_no?: string | null
+  memo_pd_id?: number | null
+  memo_pd_no?: string | null
 }
 
 export interface MaterialSearchResult {

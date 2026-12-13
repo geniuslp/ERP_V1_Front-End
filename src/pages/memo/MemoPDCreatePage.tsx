@@ -176,6 +176,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           scrap_qty: r.scrap_qty ?? undefined, scrap_note: r.scrap_note ?? undefined,
           used_qty_unit: r.used_qty_unit ?? undefined, scrap_qty_unit: r.scrap_qty_unit ?? undefined,
           scrap_actual_unit: r.scrap_actual_unit ?? undefined,
+          received: !!r.received,
         }))
         setItems(loaded)
         setSavedItems(loaded)
@@ -586,7 +587,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
         <Alert type="info" showIcon style={{ marginBottom: 12 }} message="เอกสารนี้รออนุมัติ" />
       )}
       {canFillIc && (
-        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={'กรุณากรอก Qty ที่เบิกใช้ / Scrap Qty ในแท็บ "รายละเอียดสินค้า" แล้วกด "บันทึกข้อมูลการเบิกใช้"'} />
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={'กรุณากรอก Qty ที่เบิกใช้ / Scrap Qty ในแท็บ "รายละเอียดสินค้า" ของรายการที่รับของแล้ว แล้วกด "บันทึกข้อมูลการเบิกใช้" (รายการที่ยังไม่รับของจะขึ้น "รอรับของ")'} />
       )}
       {docStatus === 'REJECTED' && (
         <Alert type="error" showIcon style={{ marginBottom: 12 }} message="เอกสารนี้ไม่ได้รับการอนุมัติ" description={rejectReason ? `เหตุผล: ${rejectReason}` : undefined} />

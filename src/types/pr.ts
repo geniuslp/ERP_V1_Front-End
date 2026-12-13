@@ -10,6 +10,9 @@ export interface PRListItem {
   project_code: string | null
   // Only populated by GET /po/available-prs (PO create drawer); null/absent elsewhere.
   project_name?: string | null
+  // Only populated by GET /po/available-prs: which Memo the PR came from (project Memo or Memo PD)
+  memo_no?: string | null
+  memo_pd_no?: string | null
   remarks: string | null
   pr_date: string
   // purchase_request.job_code — "ประเภท Job", shared 12-code JOB_TYPES list

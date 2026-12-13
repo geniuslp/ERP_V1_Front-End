@@ -34,6 +34,7 @@ export interface PDItem {
   scrap_qty_unit?: string
   scrap_actual_unit?: string // unit picked next to % Scrap จริง
   scrap_note?: string
+  received?: boolean // this row's goods are in (server-computed): its block 3 can be recorded without waiting for the other rows
 }
 
 // "แผนกที่รับผิดชอบ": fixed list of production work groups (stored in dept_code, see migration 087)
@@ -137,7 +138,9 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
   }
 
   // IC fill (block 3) from the view dialog: only the IC fields of this row change; the page's own save button persists them
-  const icFillable = !!icEditable && readOnly && isMetal
+  const rowReceived = !!items.find((x) => x.key === modal?.key)?.received
+  const icOpen = !!icEditable && isMetal && rowReceived // block 3 of the open row
+  const icFillable = icOpen && readOnly
   const submitIc = () => {
     const v = form.getFieldsValue(['used_qty', 'used_qty_unit', 'scrap_qty', 'scrap_qty_unit', 'scrap_actual_unit', 'scrap_note'])
     onChange(items.map((x) => (x.key === modal?.key ? { ...x, used_qty: v.used_qty, used_qty_unit: v.used_qty_unit, scrap_qty: v.scrap_qty, scrap_qty_unit: v.scrap_qty_unit, scrap_actual_unit: v.scrap_actual_unit, scrap_note: v.scrap_note } : x)))
@@ -209,7 +212,9 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
     { title: '% เผื่อ', dataIndex: 'scrap_pct', width: 80, align: 'right' as const, render: (v: number | undefined, r: PDItem) => (isMetalRow(r) ? `${(v ?? 0).toFixed(2)}%` : '-') },
     {
       title: 'Qty ที่เบิกใช้', width: 170, align: 'right' as const,
-      render: (_: unknown, r: PDItem) => (icEditable && isMetalRow(r)
+      render: (_: unknown, r: PDItem) => (icEditable && isMetalRow(r) && !r.received
+        ? <span style={{ color: '#9ca3af' }}>รอรับของ</span>
+        : icEditable && isMetalRow(r)
         ? (
           <Space.Compact style={{ width: '100%' }}>
             <InputNumber size="small" min={0} precision={2} style={{ width: '62%' }} placeholder="0.00" value={r.used_qty}
@@ -222,7 +227,9 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
     },
     {
       title: 'Scrap Qty', width: 170, align: 'right' as const,
-      render: (_: unknown, r: PDItem) => (icEditable && isMetalRow(r)
+      render: (_: unknown, r: PDItem) => (icEditable && isMetalRow(r) && !r.received
+        ? <span style={{ color: '#9ca3af' }}>รอรับของ</span>
+        : icEditable && isMetalRow(r)
         ? (
           <Space.Compact style={{ width: '100%' }}>
             <InputNumber size="small" min={0} precision={2} style={{ width: '62%' }} placeholder="0.00" value={r.scrap_qty}
@@ -239,7 +246,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
     },
     ...(icEditable ? [{
       title: 'หมายเหตุ Scrap', width: 200,
-      render: (_: unknown, r: PDItem) => (isMetalRow(r)
+      render: (_: unknown, r: PDItem) => (isMetalRow(r) && r.received
         ? <Input size="small" maxLength={500} placeholder="หมายเหตุ" value={r.scrap_note}
             onChange={(e) => onChange(items.map((x) => (x.key === r.key ? { ...x, scrap_note: e.target.value } : x)))} />
         : '-'),
@@ -391,8 +398,8 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
           </ConfigProvider>
 
           {/* Block 3 is recorded only after the goods are received: editable only when the approver is filling it in (icEditable) */}
-          <ConfigProvider componentDisabled={!(icEditable && isMetal)}>
-          <Card size="small" style={{ ...blockStyle(BLOCK_IC), opacity: icEditable && isMetal ? 1 : 0.55 }} styles={HEAD_IC} title="3. บันทึกโดย IC ภายหลัง (บันทึกได้เมื่อรับของเรียบร้อยแล้ว)">
+          <ConfigProvider componentDisabled={!icOpen}>
+          <Card size="small" style={{ ...blockStyle(BLOCK_IC), opacity: icOpen ? 1 : 0.55 }} styles={HEAD_IC} title="3. บันทึกโดย IC ภายหลัง (บันทึกได้เมื่อรับของเรียบร้อยแล้ว)">
             <Row gutter={12}>
               <Col span={8}>
                 <Form.Item label="Qty. ที่เบิกใช้">

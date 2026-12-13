@@ -115,6 +115,8 @@ const PRSidebarPanel: React.FC<PRSidebarPanelProps> = ({
 
   const [view, setView] = useState<'list' | 'detail'>('list')
   const [search, setSearch] = useState('')
+  // which kind of Memo the PR came from: project Memo (blue) or Memo PD of Production (orange)
+  const [memoKind, setMemoKind] = useState<'PROJECT' | 'PD'>('PROJECT')
 
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailPr, setDetailPr] = useState<PrDetailHeader | null>(null)
@@ -151,12 +153,15 @@ const PRSidebarPanel: React.FC<PRSidebarPanelProps> = ({
     if (open) {
       setView('list')
       setSearch('')
+      setMemoKind('PROJECT')
     }
   }, [open])
 
   const filteredOptions = prOptions.filter((pr) => {
+    if (memoKind === 'PD' && !pr.memo_pd_no) return false
+    if (memoKind === 'PROJECT' && pr.memo_pd_no) return false
     if (!search.trim()) return true
-    const haystack = `${pr.pr_no} ${pr.status} ${pr.requested_by} ${pr.project_code ?? ''} ${pr.project_name ?? ''}`.toLowerCase()
+    const haystack = `${pr.pr_no} ${pr.status} ${pr.requested_by} ${pr.project_code ?? ''} ${pr.project_name ?? ''} ${pr.memo_no ?? ''} ${pr.memo_pd_no ?? ''}`.toLowerCase()
     return haystack.includes(search.toLowerCase())
   })
 
@@ -565,6 +570,30 @@ const PRSidebarPanel: React.FC<PRSidebarPanelProps> = ({
                 onChange={(e) => setSearch(e.target.value)}
                 allowClear
               />
+              <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                {([
+                  { value: 'PROJECT', label: 'Project', color: '#16a34a', bg: '#f0fdf4', count: prOptions.filter((p) => !p.memo_pd_no).length },
+                  { value: 'PD', label: 'Production', color: '#d97706', bg: '#fffbeb', count: prOptions.filter((p) => p.memo_pd_no).length },
+                ] as const).map((t) => {
+                  const active = memoKind === t.value
+                  return (
+                    <div
+                      key={t.value}
+                      onClick={() => setMemoKind(t.value)}
+                      style={{
+                        flex: 1, textAlign: 'center', padding: '6px 0', borderRadius: 8, cursor: 'pointer',
+                        fontWeight: 600, fontSize: 13, userSelect: 'none',
+                        color: active ? '#fff' : t.color,
+                        background: active ? t.color : t.bg,
+                        border: `1px solid ${t.color}`,
+                        boxShadow: active ? '0 2px 8px rgba(15,45,94,0.18)' : 'none',
+                      }}
+                    >
+                      {t.label} ({t.count})
+                    </div>
+                  )
+                })}
+              </div>
             </div>
 
             <div style={{ flex: 1, overflow: 'auto', padding: '0 16px 16px' }}>
@@ -607,6 +636,12 @@ const PRSidebarPanel: React.FC<PRSidebarPanelProps> = ({
                         </div>
                       )
                     })()}
+                    {(pr.memo_pd_no || pr.memo_no) && (
+                      <div style={{ fontSize: 12, marginBottom: 2 }}>
+                        <span style={{ color: '#6b7280' }}>Ref. MEMO </span>
+                        <span style={{ color: pr.memo_pd_no ? '#d97706' : '#2563eb', fontWeight: 600 }}>{pr.memo_pd_no ?? pr.memo_no}</span>
+                      </div>
+                    )}
                     {pr.order_type && (
                       <Tag color="blue" style={{ margin: '0 0 2px', fontSize: 11 }}>
                         {ORDER_TYPE_LABEL[pr.order_type] ?? pr.order_type}

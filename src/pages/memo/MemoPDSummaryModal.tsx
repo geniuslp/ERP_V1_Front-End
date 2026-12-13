@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { Modal, Input, Button, Checkbox, Collapse, Empty, Spin, message } from 'antd'
+import { Modal, Input, Button, Checkbox, Collapse, Empty, Spin, Tag, message } from 'antd'
 import { PrinterOutlined, SearchOutlined } from '@ant-design/icons'
 import axios from 'axios'
 import dayjs from 'dayjs'
@@ -30,7 +30,7 @@ const shared = (docs: any[], pick: (d: any) => string | null | undefined) => {
   return values.size === 1 ? [...values][0] : ''
 }
 
-const buildSummary = (docs: any[]): MemoPDSummaryData => {
+const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
   const groups = new Map<string, {
     memoNos: Set<string>; desc: string; qty: number; unit: string; dept: string; order: number
     fullWeight: ByUnit; scrapPlan: ByUnit; scrapQty: ByUnit
@@ -57,14 +57,28 @@ const buildSummary = (docs: any[]): MemoPDSummaryData => {
       }
     }
   }))
-  const rows: MemoPDSummaryRow[] = [...groups.values()]
+  // by-Memo layout: every picked item is its own line, in Memo order, numbered by Memo
+  const memoRows: MemoPDSummaryRow[] = docs.flatMap((d, di) => (d.items ?? []).map((it: any) => {
+    const fw: ByUnit = new Map(), sp: ByUnit = new Map(), sq: ByUnit = new Map()
+    if (it.item_type !== 'SUPPORT_FITTING') {
+      addTo(fw, it.full_weight, it.full_weight_unit ?? it.net_bom_unit)
+      addTo(sp, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.full_weight_unit ?? it.net_bom_unit)
+      addTo(sq, it.scrap_qty, it.scrap_qty_unit ?? it.net_bom_unit)
+    }
+    return {
+      no: di + 1, memoNos: [d.memo_pd_no], desc: it.mat_name, qty: num(Number(it.qty) || 0), unit: it.unit ?? '',
+      dept: WORK_GROUPS.find((w) => w.value === it.dept_code)?.label ?? '',
+      fullWeight: showByUnit(fw), scrapPlan: showByUnit(sp), scrapQty: showByUnit(sq),
+    }
+  }))
+  const rows: MemoPDSummaryRow[] = byMemo ? memoRows : [...groups.values()]
     .sort((a, b) => a.order - b.order) // by department; first appearance within one
     .map((g, i) => ({
       no: i + 1, memoNos: [...g.memoNos], desc: g.desc, qty: num(g.qty), unit: g.unit, dept: g.dept,
       fullWeight: showByUnit(g.fullWeight), scrapPlan: showByUnit(g.scrapPlan), scrapQty: showByUnit(g.scrapQty),
     }))
   const projects = new Set(docs.map((d) => (d.project_name ? `${d.project_code} — ${d.project_name}` : d.project_code)))
-  return { projects: [...projects].join(', '), memoNos: docs.map((d) => d.memo_pd_no).join(', '), rows,
+  return { byMemo, projects: [...projects].join(', '), memoNos: docs.map((d) => d.memo_pd_no).join(', '), rows,
     sign: {
       requesterName: shared(docs, (d) => d.delivery_place), // delivery_place holds ผู้ขอผลิตชิ้นงาน
       preparedBy: shared(docs, (d) => d.requested_by_name),
@@ -79,6 +93,14 @@ const buildSummary = (docs: any[]): MemoPDSummaryData => {
 }
 
 const itemKey = (docId: number, it: any) => `${docId}:${it.id}`
+
+// already on a printed ใบตรวจ Scrap: shown grey as Completed and cannot be picked again
+const isPrinted = (it: any) => !!it.scrap_sheet_printed_at
+// every METAL row has its block 3 (Step 3 finished, the document moved on to Step 4): the document no longer belongs here
+const isFinished = (d: any) => {
+  const metal = (d.items ?? []).filter((it: any) => it.item_type === 'METAL')
+  return metal.length > 0 && metal.every((it: any) => it.used_qty != null && it.scrap_qty != null)
+}
 
 const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
@@ -103,7 +125,7 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
         full.push(...await Promise.all(list.slice(i, i + 10).map((d) => axios.get(`${BASE_URL}/memo-pd/${d.id}`, { headers }).then((res) => res.data?.data))))
         if (cancelled) return
       }
-      setDocs(full.filter((d) => d && d.status === 'APPROVED'))
+      setDocs(full.filter((d) => d && d.status === 'APPROVED' && !isFinished(d)))
     }
     load()
       .catch((err) => { if (!cancelled) { setDocs([]); message.error(err?.response?.data?.message || 'โหลดรายการ Memo PD ไม่สำเร็จ') } })
@@ -119,13 +141,17 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
     return next
   })
 
-  const print = () => {
+  const print = (byMemo: boolean) => {
     const picked = [...docs]
       .sort((a, b) => a.id - b.id)
       .map((d) => ({ ...d, items: (d.items ?? []).filter((it) => selected.has(itemKey(d.id, it))) }))
       .filter((d) => d.items.length > 0)
+    const ids = picked.flatMap((d) => d.items.map((it: any) => it.id))
+    // remember the items as printed (the sheet itself does not wait for this)
+    axios.put(`${BASE_URL}/memo-pd/scrap-sheet-printed`, { item_ids: ids }, { headers })
+      .catch(() => message.warning('พิมพ์ได้ แต่บันทึกสถานะ "พิมพ์แล้ว" ไม่สำเร็จ'))
     onClose()
-    setPrintData(buildSummary(picked))
+    setPrintData(buildSummary(picked, byMemo))
   }
 
   return (
@@ -137,8 +163,11 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
         onCancel={onClose}
         footer={[
           <Button key="c" onClick={onClose}>ปิด</Button>,
-          <Button key="p" type="primary" icon={<PrinterOutlined />} disabled={!selected.size} onClick={print}>
-            พิมพ์ ({selected.size} รายการ)
+          <Button key="m" icon={<PrinterOutlined />} disabled={!selected.size} onClick={() => print(true)}>
+            พิมพ์แยกตาม Memo ({selected.size} รายการ)
+          </Button>,
+          <Button key="p" type="primary" icon={<PrinterOutlined />} disabled={!selected.size} onClick={() => print(false)}>
+            พิมพ์รวม Item ({selected.size} รายการ)
           </Button>,
         ]}
       >
@@ -153,7 +182,7 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
                 size="small"
                 style={{ background: '#e6f4ff', borderColor: '#91caff' }} // light blue header per Memo PD; its items stay white
                 items={filtered.map((d) => {
-                  const keys = (d.items ?? []).map((it) => itemKey(d.id, it))
+                  const keys = (d.items ?? []).filter((it) => !isPrinted(it)).map((it) => itemKey(d.id, it)) // only the ones still pickable
                   const count = keys.filter((k) => selected.has(k)).length
                   return {
                     key: String(d.id),
@@ -165,18 +194,31 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
                           indeterminate={count > 0 && count < keys.length}
                           onChange={(e) => toggle(keys, e.target.checked)}
                         >
-                          <b>{d.memo_pd_no}</b> {d.project_code} {d.project_name ?? ''} ({count}/{keys.length} รายการ)
+                          <b>{d.memo_pd_no}</b> {d.project_code} {d.project_name ?? ''} ({count}/{keys.length} รายการ){keys.length < (d.items ?? []).length && (
+                            <span style={{ color: '#9ca3af' }}> · พิมพ์แล้ว {(d.items ?? []).length - keys.length}</span>
+                          )}
                         </Checkbox>
                       </span>
                     ),
                     children: (d.items ?? []).map((it) => {
                       const key = itemKey(d.id, it)
                       const dept = WORK_GROUPS.find((w) => w.value === it.dept_code)?.label
+                      const printed = isPrinted(it)
                       return (
-                        <div key={key} style={{ padding: '2px 0 2px 48px' }}> {/* indented under its Memo PD's checkbox */}
-                          <Checkbox checked={selected.has(key)} onChange={(e) => toggle([key], e.target.checked)}>
-                            {it.mat_name} — {num(Number(it.qty) || 0)} {it.unit}{dept ? ` · ${dept}` : ''}
+                        <div
+                          key={key}
+                          style={{
+                            padding: '2px 8px 2px 48px', // indented under its Memo PD's checkbox
+                            background: printed ? '#f3f4f6' : undefined, color: printed ? '#9ca3af' : undefined,
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
+                          }}
+                        >
+                          <Checkbox disabled={printed} checked={!printed && selected.has(key)} onChange={(e) => toggle([key], e.target.checked)}>
+                            <span style={{ color: printed ? '#9ca3af' : undefined }}>
+                              {it.mat_name} — {num(Number(it.qty) || 0)} {it.unit}{dept ? ` · ${dept}` : ''}
+                            </span>
                           </Checkbox>
+                          {printed && <Tag style={{ margin: 0 }}>Completed</Tag>}
                         </div>
                       )
                     }),
@@ -187,7 +229,7 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
           </div>
         </Spin>
         <div style={{ fontSize: 12, color: '#6b7280', marginTop: 8 }}>
-          ติ๊กที่หัวใบเพื่อเลือกทั้งใบ หรือเปิดใบแล้วติ๊กเฉพาะรายการ · วัสดุและแผนกเดียวกันจะถูกรวมเป็นบรรทัดเดียว
+          ติ๊กที่หัวใบเพื่อเลือกทั้งใบ หรือเปิดใบแล้วติ๊กเฉพาะรายการ · แบบรวม Item: วัสดุและแผนกเดียวกันรวมเป็นบรรทัดเดียว · แบบแยกตาม Memo: ไม่รวมข้ามใบ · รายการที่พิมพ์แล้วจะขึ้น Completed และเลือกซ้ำไม่ได้ · ใบที่กรอก Scrap ครบแล้วจะไม่แสดงที่นี่
         </div>
       </Modal>
       {printData && <MemoPDSummaryPrint data={printData} onReady={() => { window.print(); setPrintData(null) }} />}

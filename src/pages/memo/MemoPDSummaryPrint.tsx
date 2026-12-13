@@ -5,8 +5,9 @@ import logo from '../../components/asset/Genius Logo-01.jpg'
 import { paginateRows } from '@/utils/printPagination'
 import SignerId from '@/components/print/SignerId'
 
-// Memo PD "ใบตรวจ Scrap" (Step 3): lines of several approved Memo PDs, merged by material + department
-// (MemoPDSummaryModal). A4 landscape, print only. Same logo-preload + onReady()-gated window.print() pattern.
+// Memo PD "ใบตรวจ Scrap" (Step 3): lines of several approved Memo PDs (MemoPDSummaryModal), in two layouts:
+//  - merged: same material + department of all picked Memo PDs on one line, the Memo numbers split inside the line
+//  - by Memo (byMemo): one line per item, never merged across Memo PDs; ลำดับ is the Memo's number and spans its lines A4 landscape, print only. Same logo-preload + onReady()-gated window.print() pattern.
 
 export interface MemoPDSummaryRow {
   no: number
@@ -33,6 +34,7 @@ export interface MemoPDSummarySign {
 
 export interface MemoPDSummaryData {
   sign: MemoPDSummarySign
+  byMemo?: boolean
   projects: string
   memoNos: string
   rows: MemoPDSummaryRow[]
@@ -111,6 +113,21 @@ const Head = ({ data, pageNum, totalPages }: { data: MemoPDSummaryData; pageNum:
       <div><b>Memo PD No :</b> {data.memoNos || '-'}</div>
     </div>
   </>
+)
+
+// by-Memo layout: no = the Memo's number, shown once per Memo (noSpan lines; 0 = covered by the line above, even over a page break)
+const RowByMemo = ({ r, noSpan }: { r: MemoPDSummaryRow; noSpan: number }) => (
+  <tr>
+    {noSpan > 0 && <td className="mps-c" rowSpan={noSpan}>{r.no}</td>}
+    <td>{r.memoNos[0]}</td>
+    <td>{r.desc}</td>
+    <td className="mps-r">{r.qty}</td>
+    <td className="mps-c">{r.unit}</td>
+    <td className="mps-r">{r.fullWeight}</td>
+    <td className="mps-r">{r.scrapPlan}</td>
+    <td className="mps-r">{r.scrapQty}</td>
+    <td>{r.dept}</td>
+  </tr>
 )
 
 const Row = ({ r }: { r: MemoPDSummaryRow }) => (
@@ -217,9 +234,9 @@ const MemoPDSummaryPrint: React.FC<{ data: MemoPDSummaryData; onReady?: () => vo
           <div ref={refHead} style={{ display: 'flow-root' }}><Head data={data} pageNum={1} totalPages={1} /></div>
           <table className="mps-tbl">{COLS}<thead ref={refThead}>{HEAD_ROW}</thead></table>
           {data.rows.map((r, i) => (
-            <table key={r.no} className="mps-tbl">
+            <table key={i} className="mps-tbl">
               {COLS}
-              <tbody ref={(el) => { refRows.current[i] = el }}><Row r={r} /></tbody>
+              <tbody ref={(el) => { refRows.current[i] = el }}>{data.byMemo ? <RowByMemo r={r} noSpan={1} /> : <Row r={r} />}</tbody>
             </table>
           ))}
           <table className="mps-tbl">{COLS}<tbody ref={refTotal}><Total t={data.totals} /></tbody></table>
@@ -239,7 +256,14 @@ const MemoPDSummaryPrint: React.FC<{ data: MemoPDSummaryData; onReady?: () => vo
             {COLS}
             <thead>{HEAD_ROW}</thead>
             <tbody>
-              {idxs.map((i) => <Row key={data.rows[i].no} r={data.rows[i]} />)}
+              {idxs.map((i, k) => {
+                if (!data.byMemo) return <Row key={data.rows[i].no} r={data.rows[i]} />
+                // ลำดับ spans the lines of the same Memo that sit on this page
+                const same = (j: number) => data.rows[j].no === data.rows[i].no
+                let noSpan = 0
+                if (k === 0 || !same(idxs[k - 1])) { noSpan = 1; while (k + noSpan < idxs.length && same(idxs[k + noSpan])) noSpan++ }
+                return <RowByMemo key={i} r={data.rows[i]} noSpan={noSpan} />
+              })}
               {p === pages.length - 1 && <Total t={data.totals} />}
             </tbody>
           </table>
