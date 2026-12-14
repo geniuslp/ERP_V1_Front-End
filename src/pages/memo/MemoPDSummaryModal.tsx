@@ -58,19 +58,30 @@ const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
     }
   }))
   // by-Memo layout: every picked item is its own line, in Memo order, numbered by Memo
-  const memoRows: MemoPDSummaryRow[] = docs.flatMap((d, di) => (d.items ?? []).map((it: any) => {
+  const memoRows: MemoPDSummaryRow[] = docs.flatMap((d, di) => {
+    const sub = { fullWeight: new Map() as ByUnit, scrapPlan: new Map() as ByUnit, scrapQty: new Map() as ByUnit }
+    const lines = (d.items ?? []).map((it: any) => {
     const fw: ByUnit = new Map(), sp: ByUnit = new Map(), sq: ByUnit = new Map()
     if (it.item_type !== 'SUPPORT_FITTING') {
       addTo(fw, it.full_weight, it.full_weight_unit ?? it.net_bom_unit)
       addTo(sp, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.full_weight_unit ?? it.net_bom_unit)
       addTo(sq, it.scrap_qty, it.scrap_qty_unit ?? it.net_bom_unit)
+      addTo(sub.fullWeight, it.full_weight, it.full_weight_unit ?? it.net_bom_unit)
+      addTo(sub.scrapPlan, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.full_weight_unit ?? it.net_bom_unit)
+      addTo(sub.scrapQty, it.scrap_qty, it.scrap_qty_unit ?? it.net_bom_unit)
     }
     return {
       no: di + 1, memoNos: [d.memo_pd_no], desc: it.mat_name, qty: num(Number(it.qty) || 0), unit: it.unit ?? '',
       dept: WORK_GROUPS.find((w) => w.value === it.dept_code)?.label ?? '',
       fullWeight: showByUnit(fw), scrapPlan: showByUnit(sp), scrapQty: showByUnit(sq),
+    } as MemoPDSummaryRow
+    })
+    // "รวม" of this Memo's weights sits on its last line, printed right after it, before the next Memo
+    if (lines.length) lines[lines.length - 1].memoTotal = {
+      fullWeight: showByUnit(sub.fullWeight), scrapPlan: showByUnit(sub.scrapPlan), scrapQty: showByUnit(sub.scrapQty),
     }
-  }))
+    return lines
+  })
   const rows: MemoPDSummaryRow[] = byMemo ? memoRows : [...groups.values()]
     .sort((a, b) => a.order - b.order) // by department; first appearance within one
     .map((g, i) => ({
@@ -95,12 +106,12 @@ const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
 const itemKey = (docId: number, it: any) => `${docId}:${it.id}`
 
 // already on a printed ใบตรวจ Scrap: shown grey as Completed and cannot be picked again
-const isPrinted = (it: any) => !!it.scrap_sheet_printed_at
-// every METAL row has its block 3 (Step 3 finished, the document moved on to Step 4): the document no longer belongs here
-const isFinished = (d: any) => {
-  const metal = (d.items ?? []).filter((it: any) => it.item_type === 'METAL')
-  return metal.length > 0 && metal.every((it: any) => it.used_qty != null && it.scrap_qty != null)
-}
+// Support fitting rows have no Step 3 at all: they are complete automatically and never selectable
+const isPrinted = (it: any) => !!it.scrap_sheet_printed_at || it.item_type === 'SUPPORT_FITTING'
+// every METAL row has its block 3 (Step 3 finished, the document moved on to Step 4): the document no longer belongs here.
+// A document with only support fittings has nothing to fill, so it is finished as well.
+const isFinished = (d: any) =>
+  (d.items ?? []).filter((it: any) => it.item_type === 'METAL').every((it: any) => it.used_qty != null && it.scrap_qty != null)
 
 const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ open, onClose }) => {
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
@@ -195,7 +206,7 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
                           onChange={(e) => toggle(keys, e.target.checked)}
                         >
                           <b>{d.memo_pd_no}</b> {d.project_code} {d.project_name ?? ''} ({count}/{keys.length} รายการ){keys.length < (d.items ?? []).length && (
-                            <span style={{ color: '#9ca3af' }}> · พิมพ์แล้ว {(d.items ?? []).length - keys.length}</span>
+                            <span style={{ color: '#9ca3af' }}> · เสร็จแล้ว {(d.items ?? []).length - keys.length}</span>
                           )}
                         </Checkbox>
                       </span>

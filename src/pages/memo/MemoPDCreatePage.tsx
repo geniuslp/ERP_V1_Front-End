@@ -606,10 +606,10 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       {checkPrintData && <MemoPDCheckPrint data={checkPrintData} onReady={() => { window.print(); setCheckPrintData(null) }} />}
       <Modal open={printPickOpen} title="เลือกใบที่ต้องการพิมพ์" footer={null} width={420} onCancel={() => setPrintPickOpen(false)}>
         <Space direction="vertical" size={12} style={{ width: '100%', marginTop: 8 }}>
-          <Button block size="large" icon={<PrinterOutlined />} onClick={() => pickPrint(handlePrint)}>ใบ Memo PD</Button>
+          <Button block size="large" icon={<PrinterOutlined />} onClick={() => pickPrint(handlePrint)}>ใบ Memo PD (สำหรับ Supply Chain)</Button>
           <Button block size="large" icon={<PrinterOutlined />} disabled={docStatus !== 'APPROVED'} onClick={() => pickPrint(() => handleCheckPrint('PD'))}>ใบรายการผลิต (Step 2)</Button>
           {docStatus !== 'APPROVED' && <span style={{ fontSize: 12, color: '#6b7280' }}>Step 2 พิมพ์ได้เมื่อใบนี้อนุมัติแล้ว</span>}
-          <Button block size="large" icon={<PrinterOutlined />} disabled={!icComplete} onClick={() => pickPrint(() => handleCheckPrint())}>ใบสำหรับตรวจสอบ</Button>
+          <Button block size="large" icon={<PrinterOutlined />} disabled={!icComplete} onClick={() => pickPrint(() => handleCheckPrint())}>ใบสำหรับตรวจสอบ (Final Step)</Button>
           {!icComplete && <span style={{ fontSize: 12, color: '#6b7280' }}>ใบสำหรับตรวจสอบพิมพ์ได้เมื่อบันทึกส่วนที่ 3 (IC) ครบแล้ว</span>}
         </Space>
       </Modal>

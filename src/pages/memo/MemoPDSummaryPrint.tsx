@@ -19,6 +19,7 @@ export interface MemoPDSummaryRow {
   scrapPlan: string  // ปริมาณ scrap ตามประเมิน
   scrapQty: string   // ปริมาณ scrap จริง (blank until IC records it)
   dept: string
+  memoTotal?: Pick<MemoPDSummaryRow, 'fullWeight' | 'scrapPlan' | 'scrapQty'> // by-Memo layout: this Memo's "รวม", on its last line
 }
 
 // Signature boxes. A field is blank (signed / written by hand) when the picked documents don't share the same value.
@@ -117,17 +118,28 @@ const Head = ({ data, pageNum, totalPages }: { data: MemoPDSummaryData; pageNum:
 
 // by-Memo layout: no = the Memo's number, shown once per Memo (noSpan lines; 0 = covered by the line above, even over a page break)
 const RowByMemo = ({ r, noSpan }: { r: MemoPDSummaryRow; noSpan: number }) => (
-  <tr>
-    {noSpan > 0 && <td className="mps-c" rowSpan={noSpan}>{r.no}</td>}
-    <td>{r.memoNos[0]}</td>
-    <td>{r.desc}</td>
-    <td className="mps-r">{r.qty}</td>
-    <td className="mps-c">{r.unit}</td>
-    <td className="mps-r">{r.fullWeight}</td>
-    <td className="mps-r">{r.scrapPlan}</td>
-    <td className="mps-r">{r.scrapQty}</td>
-    <td>{r.dept}</td>
-  </tr>
+  <>
+    <tr>
+      {noSpan > 0 && <td className="mps-c" rowSpan={noSpan}>{r.no}</td>}
+      <td>{r.memoNos[0]}</td>
+      <td>{r.desc}</td>
+      <td className="mps-r">{r.qty}</td>
+      <td className="mps-c">{r.unit}</td>
+      <td className="mps-r">{r.fullWeight}</td>
+      <td className="mps-r">{r.scrapPlan}</td>
+      <td className="mps-r">{r.scrapQty}</td>
+      <td>{r.dept}</td>
+    </tr>
+    {r.memoTotal && (
+      <tr style={{ fontWeight: 700, background: '#f3f4f6' }}>
+        <td className="mps-c" colSpan={5}>รวม {r.memoNos[0]}</td>
+        <td className="mps-r">{r.memoTotal.fullWeight}</td>
+        <td className="mps-r">{r.memoTotal.scrapPlan}</td>
+        <td className="mps-r">{r.memoTotal.scrapQty}</td>
+        <td />
+      </tr>
+    )}
+  </>
 )
 
 const Row = ({ r }: { r: MemoPDSummaryRow }) => (
