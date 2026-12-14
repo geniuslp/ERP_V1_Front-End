@@ -105,9 +105,10 @@ const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
 
 const itemKey = (docId: number, it: any) => `${docId}:${it.id}`
 
-// already on a printed ใบตรวจ Scrap: shown grey as Completed and cannot be picked again
-// Support fitting rows have no Step 3 at all: they are complete automatically and never selectable
-const isPrinted = (it: any) => !!it.scrap_sheet_printed_at || it.item_type === 'SUPPORT_FITTING'
+// Support fitting rows have no Step 3 at all: complete automatically, shown grey as Completed, never selectable
+const isLocked = (it: any) => it.item_type === 'SUPPORT_FITTING'
+// already on a printed ใบตรวจ Scrap: only a hint — it can be printed again until block 3 is filled in
+const isPrinted = (it: any) => !!it.scrap_sheet_printed_at
 // every METAL row has its block 3 (Step 3 finished, the document moved on to Step 4): the document no longer belongs here.
 // A document with only support fittings has nothing to fill, so it is finished as well.
 const isFinished = (d: any) =>
@@ -193,7 +194,7 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
                 size="small"
                 style={{ background: '#e6f4ff', borderColor: '#91caff' }} // light blue header per Memo PD; its items stay white
                 items={filtered.map((d) => {
-                  const keys = (d.items ?? []).filter((it) => !isPrinted(it)).map((it) => itemKey(d.id, it)) // only the ones still pickable
+                  const keys = (d.items ?? []).filter((it) => !isLocked(it)).map((it) => itemKey(d.id, it)) // only the ones still pickable
                   const count = keys.filter((k) => selected.has(k)).length
                   return {
                     key: String(d.id),
@@ -206,7 +207,7 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
                           onChange={(e) => toggle(keys, e.target.checked)}
                         >
                           <b>{d.memo_pd_no}</b> {d.project_code} {d.project_name ?? ''} ({count}/{keys.length} รายการ){keys.length < (d.items ?? []).length && (
-                            <span style={{ color: '#9ca3af' }}> · เสร็จแล้ว {(d.items ?? []).length - keys.length}</span>
+                            <span style={{ color: '#9ca3af' }}> · พิมพ์แล้ว {(d.items ?? []).filter(isPrinted).length}</span>
                           )}
                         </Checkbox>
                       </span>
@@ -214,22 +215,22 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
                     children: (d.items ?? []).map((it) => {
                       const key = itemKey(d.id, it)
                       const dept = WORK_GROUPS.find((w) => w.value === it.dept_code)?.label
-                      const printed = isPrinted(it)
+                      const locked = isLocked(it)
                       return (
                         <div
                           key={key}
                           style={{
                             padding: '2px 8px 2px 48px', // indented under its Memo PD's checkbox
-                            background: printed ? '#f3f4f6' : undefined, color: printed ? '#9ca3af' : undefined,
+                            background: locked ? '#f3f4f6' : undefined, color: locked ? '#9ca3af' : undefined,
                             display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8,
                           }}
                         >
-                          <Checkbox disabled={printed} checked={!printed && selected.has(key)} onChange={(e) => toggle([key], e.target.checked)}>
-                            <span style={{ color: printed ? '#9ca3af' : undefined }}>
+                          <Checkbox disabled={locked} checked={!locked && selected.has(key)} onChange={(e) => toggle([key], e.target.checked)}>
+                            <span style={{ color: locked ? '#9ca3af' : undefined }}>
                               {it.mat_name} — {num(Number(it.qty) || 0)} {it.unit}{dept ? ` · ${dept}` : ''}
                             </span>
                           </Checkbox>
-                          {printed && <Tag style={{ margin: 0 }}>Completed</Tag>}
+                          {locked ? <Tag style={{ margin: 0 }}>Completed</Tag> : isPrinted(it) && <Tag color="blue" style={{ margin: 0 }}>พิมพ์แล้ว</Tag>}
                         </div>
                       )
                     }),
@@ -240,7 +241,7 @@ const MemoPDSummaryModal: React.FC<{ open: boolean; onClose: () => void }> = ({ 
           </div>
         </Spin>
         <div style={{ fontSize: 12, color: '#6b7280', marginTop: 8 }}>
-          ติ๊กที่หัวใบเพื่อเลือกทั้งใบ หรือเปิดใบแล้วติ๊กเฉพาะรายการ · แบบรวม Item: วัสดุและแผนกเดียวกันรวมเป็นบรรทัดเดียว · แบบแยกตาม Memo: ไม่รวมข้ามใบ · รายการที่พิมพ์แล้วจะขึ้น Completed และเลือกซ้ำไม่ได้ · ใบที่กรอก Scrap ครบแล้วจะไม่แสดงที่นี่
+          ติ๊กที่หัวใบเพื่อเลือกทั้งใบ หรือเปิดใบแล้วติ๊กเฉพาะรายการ · แบบรวม Item: วัสดุและแผนกเดียวกันรวมเป็นบรรทัดเดียว · แบบแยกตาม Memo: ไม่รวมข้ามใบ · พิมพ์ซ้ำได้จนกว่าจะกรอก block 3 ครบ · Support fitting เสร็จอัตโนมัติ เลือกไม่ได้ · ใบที่กรอก Scrap ครบแล้วจะไม่แสดงที่นี่
         </div>
       </Modal>
       {printData && <MemoPDSummaryPrint data={printData} onReady={() => { window.print(); setPrintData(null) }} />}
