@@ -10,6 +10,7 @@ import { useAppSelector } from '@/store'
 import { PC_BRANCH_OPTIONS } from '@/constants/pettyCashBranches'
 import { financeService, isRecordPaymentBlocked, RECORD_PAYMENT_BLOCKED_TIP } from '@/services/financeService'
 import FinanceProjectsCell from '@/components/finance/FinanceProjectsCell'
+import PettyCashPayPanel from '@/components/finance/PettyCashPayPanel'
 import type { FinanceDocType, FinancePaymentListItem, ReceivingStatus } from '@/types/finance'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
 
@@ -185,6 +186,9 @@ const FinancePaymentsPage: React.FC = () => {
     setBranch('')
   }
 
+  // A function (not a const flag) so the PC-only column code below keeps its normal docType type.
+  const isPcTab = () => docType === 'PC'
+
   const columns: ColumnsType<FinancePaymentListItem> = [
     {
       title: docType === 'PO' ? 'เลขที่ PO' : docType === 'PC' ? 'เลขที่เงินสดย่อย' : 'เลขที่ WO',
@@ -347,9 +351,10 @@ const FinancePaymentsPage: React.FC = () => {
           ]}
         />
 
+        {isPcTab() ? <PettyCashPayPanel /> : (<>
         <Space style={{ marginBottom: 16, flexWrap: 'wrap' }}>
           <Input
-            placeholder={docType === 'PC' ? 'เลขที่เงินสดย่อย' : `เลขที่ ${docType}`}
+            placeholder={`เลขที่ ${docType}`}
             value={docNo}
             onChange={(e) => setDocNo(e.target.value)}
             onPressEnter={() => fetchList(1)}
@@ -439,6 +444,7 @@ const FinancePaymentsPage: React.FC = () => {
           }}
           locale={{ emptyText: 'ไม่พบรายการ' }}
         />
+        </>)}
       </Card>
     </div>
   )

@@ -18,6 +18,17 @@ interface PaginatedResponse<T> {
 
 let lineOptionsCache: PettyCashLineOptions | null = null
 
+export interface CoverPaymentRow {
+  id: number
+  paid_date: string
+  paid_by_name: string | null
+  amount: number
+  remark: string | null
+  ap_voucher_no: string | null
+  created_at: string
+  items: { pc_no: string; amount: number; cancelled: boolean }[]
+}
+
 export const pettyCashService = {
   // Static lookup (tax forms / WHT income types / VAT rate) — fetched once and cached.
   getLineOptions: async (token: string): Promise<PettyCashLineOptions> => {
@@ -41,9 +52,27 @@ export const pettyCashService = {
   },
 
   // Printed cover pages (ใบปะหน้า): history for reprinting; creating one takes its documents out of the "to print" list.
-  listCovers: async <T>(token: string, params: { project_code?: string; date_from?: string; date_to?: string; page?: number; page_size?: number }): Promise<{ data: T[]; total: number }> => {
+  listCovers: async <T>(token: string, params: { id?: number; project_code?: string; date_from?: string; date_to?: string; page?: number; page_size?: number; payment_status?: 'UNPAID' | 'PAID' }): Promise<{ data: T[]; total: number }> => {
     const res = await axios.get(`${BASE_URL}/petty-cash/covers`, { headers: authHeader(token), params })
     return res.data?.data ?? { data: [], total: 0 }
+  },
+
+  // Finance payment tab: the same cover list, reachable with the finance menu permission (GET /finance/pc-covers).
+  listCoversForFinance: async <T>(token: string, params: { id?: number; project_code?: string; date_from?: string; date_to?: string; page?: number; page_size?: number; payment_status?: 'UNPAID' | 'PAID' }): Promise<{ data: T[]; total: number }> => {
+    const res = await axios.get(`${BASE_URL}/finance/pc-covers`, { headers: authHeader(token), params })
+    return res.data?.data ?? { data: [], total: 0 }
+  },
+
+  // Payments made on a cover page: one row per payment of the whole cover, with the documents it paid.
+  listCoverPayments: async (token: string, coverId: number): Promise<CoverPaymentRow[]> => {
+    const res = await axios.get(`${BASE_URL}/finance/pc-covers/${coverId}/payments`, { headers: authHeader(token) })
+    return res.data?.data ?? []
+  },
+
+  // Pays every unpaid document of the cover in full as ONE payment (all or nothing).
+  payCover: async (token: string, coverId: number, body: { paid_date?: string; paid_by: number; ap_voucher_no: string; remark?: string }): Promise<{ id: number; amount: number; doc_count: number }> => {
+    const res = await axios.post(`${BASE_URL}/finance/pc-covers/${coverId}/pay`, body, { headers: authHeader(token) })
+    return res.data?.data ?? res.data
   },
 
   createCover: async (token: string, pcIds: number[], data: unknown): Promise<void> => {

@@ -103,6 +103,7 @@ const StockMovementHistoryPage = lazy(() => import('@/pages/stock/StockMovementH
 const ProjectStockBalancePage = lazy(() => import('@/pages/stock/ProjectStockBalancePage'))
 const FinancePaymentsPage = lazy(() => import('@/pages/finance/FinancePaymentsPage'))
 const FinancePaymentDetailPage = lazy(() => import('@/pages/finance/FinancePaymentDetailPage'))
+const FinancePCCoverPaymentPage = lazy(() => import('@/pages/finance/FinancePCCoverPaymentPage'))
 const MaterialOnSitePage = lazy(() => import('@/pages/pm/MaterialOnSitePage'))
 const ProjectOverviewPage = lazy(() => import('@/pages/project-overview/ProjectOverviewPage'))
 const HowToVideosPage = lazy(() => import('@/pages/howto/HowToVideosPage'))
@@ -365,6 +366,9 @@ const AppRoutes: React.FC = () => (
               } />
               <Route path="/finance/payments" element={
                 <RequirePermission menuCode="MENU_FINANCE_PAYMENTS" action="read"><FinancePaymentsPage /></RequirePermission>
+              } />
+              <Route path="/finance/payments/cover/:coverId" element={
+                <RequirePermission menuCode="MENU_FINANCE_PAYMENTS" action="read"><FinancePCCoverPaymentPage /></RequirePermission>
               } />
               <Route path="/finance/payments/:docType/:docId" element={
                 <RequirePermission menuCode="MENU_FINANCE_PAYMENTS" action="read"><FinancePaymentDetailPage /></RequirePermission>
