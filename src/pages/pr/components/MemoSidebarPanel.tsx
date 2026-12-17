@@ -8,6 +8,7 @@ import axios from 'axios'
 import dayjs from 'dayjs'
 import MemoStatusBadge from '@/pages/memo/components/MemoStatusBadge'
 import { useAppSelector } from '@/store'
+import { useReferenceVisibility } from '@/hooks/useReferenceVisibility'
 import type { Memo } from '@/types'
 import { resolveFileUrl } from '@/utils/fileUrl'
 import type { MemoLineInput } from '@/components/common/PRItemsTable'
@@ -115,6 +116,14 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
   open, onClose, onApply, selectedMemoId, lockedMemoId, excludePrId, formMemoLineIds, refreshKey = 0, onSelectPD, selectedPdId,
 }) => {
   const [tab, setTab] = useState<'project' | 'production'>('project')
+  // Per-user ticks (Users page, Supply Chain only): which of the Project / Production tabs this user may see.
+  const { showProject, showProduction: showProd } = useReferenceVisibility()
+  const showProduction = showProd && !!onSelectPD
+  const noTabs = !showProject && !showProduction
+  useEffect(() => {
+    if (tab === 'project' && !showProject && showProduction) setTab('production')
+    else if (tab === 'production' && !showProduction && showProject) setTab('project')
+  }, [tab, showProject, showProduction])
   const [pds, setPds] = useState<MemoPDOption[]>([])
   const [pdLoading, setPdLoading] = useState(false)
   // Production detail (same flow as a project Memo: open the card -> tick lines -> apply)
@@ -364,7 +373,7 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
                 {([
                   { value: 'project', label: 'Project', color: '#1d4ed8', bg: '#eff6ff' },
                   { value: 'production', label: 'Production', color: '#d97706', bg: '#fffbeb' },
-                ] as const).map((t) => {
+                ] as const).filter((t) => (t.value === 'project' ? showProject : showProduction)).map((t) => {
                   const active = tab === t.value
                   return (
                     <div
@@ -398,7 +407,9 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
           </div>
 
           <div style={{ flex: 1, overflow: 'auto', padding: '0 16px 16px' }}>
-            {tab === 'production' && onSelectPD ? (
+            {noTabs ? (
+              <Empty description="บัญชีนี้ไม่ได้รับสิทธิ์ดู Reference" />
+            ) : tab === 'production' && onSelectPD ? (
               pdLoading ? (
                 <div style={{ textAlign: 'center', padding: 24 }}><Spin /></div>
               ) : pds.length === 0 ? (

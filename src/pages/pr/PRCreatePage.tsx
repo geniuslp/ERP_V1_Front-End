@@ -1389,6 +1389,7 @@ const PRCreatePage: React.FC = () => {
                     loading={submitting}
                     disabled={submitting}
                     onClick={() => handleSubmit('DRAFT')}
+                    style={{ background: '#6b7280', borderColor: '#6b7280', color: '#fff' }}
                   >
                     บันทึกร่าง
                   </PermissionButton>

@@ -14,7 +14,7 @@ export interface NavNode extends PermMenu {
 export const NO_ACCESS_TITLE = 'ไม่มีสิทธิ์เข้าถึงเมนูนี้'
 
 // Frontend-only override shared with the sidebar: these entries were consolidated into the history pages.
-const HIDDEN_MENU_CODES = ['MENU_PR_STATUS', 'MENU_PO_STATUS']
+const HIDDEN_MENU_CODES = ['MENU_PR_STATUS', 'MENU_PO_STATUS', 'MENU_IC_PO_RECEIVE', 'MENU_IC_PO_RETURN']
 // Top-level groups role-locked to ADMIN_CENTER (mirrors the RequireRole route guards).
 const ADMIN_CENTER_ONLY_MENU_CODES = ['MENU_ADMIN', 'MENU_SYSTEM']
 // CREATE routes are guarded with action="write", so the nav gates on the same action.

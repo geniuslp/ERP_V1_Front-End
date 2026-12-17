@@ -164,6 +164,7 @@ const PettyCashLineModal: React.FC<Props> = ({
       wht_income_type_id: l?.wht_income_type_id ?? undefined,
       wht_pay_date: toDayjs(l?.wht_pay_date),
       stock_mode: l?.stock_mode ?? null,
+      from_po: l?.from_po ?? false,
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initial, open])
@@ -523,6 +524,7 @@ const PettyCashLineModal: React.FC<Props> = ({
       vat_manual: hasInv && vatManual != null,
       wht_manual: hasW && whtManual != null,
       stock_mode: (v.stock_mode as PettyCashStockMode | null) ?? null,
+      from_po: !!v.from_po,
     }
     onOk(line)
   }
@@ -618,6 +620,10 @@ const PettyCashLineModal: React.FC<Props> = ({
               ]}
             >
               <StockModeChoice disabled={isView} />
+            </Form.Item>
+            {/* Reimbursement of goods that have a PO: the PO carries the project cost, so this line is not counted. */}
+            <Form.Item name="from_po" valuePropName="checked" style={{ marginBottom: 0, borderTop: '1px solid #93c5fd', paddingTop: 8 }}>
+              <Checkbox><span style={panelTitleStyle}>เบิกค่าใช้จ่ายจาก PO</span></Checkbox>
             </Form.Item>
           </div>
         </div>

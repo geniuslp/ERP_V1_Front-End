@@ -685,27 +685,6 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
           เลือกรายการ วัสดุและบริการ
         </div>
       }
-      extra={
-        !readonly && (
-          <Space>
-            <Button
-              icon={<PlusOutlined />}
-              size="small"
-              onClick={addItem}
-              style={{ borderColor: '#2563eb', color: '#2563eb' }}
-            >
-              เพิ่มรายการใหม่
-            </Button>
-            <Button
-              icon={<SearchOutlined />}
-              size="small"
-              onClick={() => setPickerOpen(true)}
-            >
-              เลือกจากรายการวัสดุ
-            </Button>
-          </Space>
-        )
-      }
     >
       <Table
         dataSource={items}
@@ -723,9 +702,29 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
         } : undefined}
       />
 
+      {!readonly && (
+        <Space style={{ marginTop: 10, marginBottom: 12 }}>
+          <Button
+            type="primary"
+            icon={<SearchOutlined />}
+            onClick={() => setPickerOpen(true)}
+            style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none' }}
+          >
+            เลือกจากรายการวัสดุ
+          </Button>
+          <Button
+            className="btn-yellow"
+            icon={<PlusOutlined />}
+            onClick={addItem}
+          >
+            เพิ่มรายการใหม่
+          </Button>
+        </Space>
+      )}
+
       {/* Remark textarea */}
       {!readonly && (
-        <div style={{ marginTop: 12 }}>
+        <div style={{ marginTop: 0 }}>
           <div style={{ fontSize: 13, color: '#cc0000', fontWeight: 600, marginBottom: 4 }}>
             หมายเหตุ :
           </div>

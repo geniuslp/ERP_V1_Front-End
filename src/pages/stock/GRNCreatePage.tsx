@@ -235,6 +235,7 @@ const GRNCreatePage: React.FC = () => {
                   loading={saving}
                   disabled={!!draftGrnId}
                   onClick={handleSaveDraft}
+                  style={!draftGrnId ? { background: '#6b7280', borderColor: '#6b7280', color: '#fff' } : undefined}
                 >
                   บันทึกร่าง
                 </PermissionButton>

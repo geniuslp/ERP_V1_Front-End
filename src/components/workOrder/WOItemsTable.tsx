@@ -396,7 +396,7 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
-        <Button icon={<CalculatorOutlined />} type={taxOpen ? 'primary' : 'default'} onClick={onTaxToggle} size="small">
+        <Button icon={<CalculatorOutlined />} className="btn-gray-light" onClick={onTaxToggle} size="small">
           ภาษี / ส่วนลด {taxOpen ? <LeftOutlined /> : <RightOutlined />}
         </Button>
       </div>
@@ -482,7 +482,7 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
       />
 
       <div style={{ marginTop: 12 }}>
-        <Button icon={<PlusOutlined />} size="small" onClick={addRow}>
+        <Button type="primary" icon={<PlusOutlined />} size="small" onClick={addRow} style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none' }}>
           เพิ่มแถว
         </Button>
       </div>

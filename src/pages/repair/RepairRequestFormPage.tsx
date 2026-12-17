@@ -455,7 +455,7 @@ const RepairRequestFormPage: React.FC = () => {
           )}
           {editable && (
             <>
-              <PermissionButton menuCode={REPAIR_MENU_CODE} action="write" size="large" style={actionBtnStyle} onClick={() => save('draft')} loading={saving === 'draft'} disabled={!!saving} block={isMobile}>
+              <PermissionButton menuCode={REPAIR_MENU_CODE} action="write" size="large" style={{ ...actionBtnStyle, background: '#6b7280', borderColor: '#6b7280', color: '#fff' }} onClick={() => save('draft')} loading={saving === 'draft'} disabled={!!saving} block={isMobile}>
                 บันทึกร่าง
               </PermissionButton>
               <PermissionButton menuCode={REPAIR_MENU_CODE} action="write" type="primary" size="large" style={actionBtnStyle} onClick={() => save('submit')} loading={saving === 'submit'} disabled={!!saving} block={isMobile}>

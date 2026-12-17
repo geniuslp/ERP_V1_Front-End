@@ -1,5 +1,5 @@
 import React from 'react'
-import { Checkbox, Form, Select } from 'antd'
+import { Checkbox, Form, Select, Space } from 'antd'
 
 // Picking "ทั้งหมด" puts every warehouse of the list into the value; it is not stored itself, so a warehouse created
 // later has to be added by hand.
@@ -22,6 +22,19 @@ const UserWarehouseField: React.FC<{ options: { value: string; label: string }[]
   >
     <Checkbox>Supply Chain Project</Checkbox>
   </Form.Item>
+  {/* Supply Chain only: which tabs of the Reference panels (Memo Reference on PR, PR Order on PO) this user sees. */}
+  {deptCode === 'SC' && (
+    <Form.Item label="Reference Memo → PR / PR → PO" extra="เลือกว่าผู้ใช้นี้เห็นแท็บไหนในแถบ Reference (ไม่ติ๊กทั้งสองช่อง = ไม่เห็นแถบ Reference)">
+      <Space size={24}>
+        <Form.Item name="refSeeProject" valuePropName="checked" initialValue noStyle>
+          <Checkbox>Project</Checkbox>
+        </Form.Item>
+        <Form.Item name="refSeeProduction" valuePropName="checked" initialValue noStyle>
+          <Checkbox>Production</Checkbox>
+        </Form.Item>
+      </Space>
+    </Form.Item>
+  )}
   <Form.Item
     label="คลังที่ประจำ"
     name="warehouseCodes"

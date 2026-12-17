@@ -46,6 +46,7 @@ export interface PettyCashLine {
   invoice_no?: string | null // plain (non-tax) invoice
   invoice_date?: string | null
   stock_mode?: PettyCashStockMode // older backends omit it (= ISSUE)
+  from_po?: boolean // เบิกค่าใช้จ่ายจาก PO — not project cost
   // read-only response extras
   mat_name_th?: string | null
   cost_code?: string | null
@@ -158,6 +159,7 @@ export interface CreatePettyCashLineItem {
   invoice_no: string | null
   invoice_date: string | null // YYYY-MM-DD or null
   stock_mode: PettyCashStockMode
+  from_po?: boolean
   vat_override?: number | null // manual VAT amount; null/omitted = automatic
   wht_override?: number | null // manual withholding amount; null/omitted = automatic
 }
@@ -205,6 +207,7 @@ export interface PettyCashLineForm {
   invoice_date: string // YYYY-MM-DD or ''
   /** null = not chosen yet (a new line must pick one). */
   stock_mode: PettyCashStockMode | null
+  from_po?: boolean
   line_vat: number
   line_wht: number
   line_net: number

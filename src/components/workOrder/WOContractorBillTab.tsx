@@ -982,8 +982,10 @@ const WOContractorBillTab: React.FC<Props> = ({
         />
         <div style={{ marginTop: 12 }}>
           <Button
+            type="primary"
             size="small"
             icon={<PlusOutlined />}
+            style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none' }}
             onClick={() => setInvoices((p) => [...p, {
               key: ++keySeq.current, invoice_no: '', invoice_date: null, delivery_date: null, bill_date: null, pay_date: null,
               amount: p.length === 0 ? calc.beforeVat : null, manual: false,

@@ -917,6 +917,7 @@ const MemoCreateEditPage: React.FC = () => {
               loading={submitting}
               disabled={!canEdit}
               onClick={() => handleSave('DRAFT')}
+              style={canEdit ? { background: '#6b7280', borderColor: '#6b7280', color: '#fff' } : undefined}
             >
               บันทึกร่าง
             </PermissionButton>
@@ -955,7 +956,7 @@ const MemoCreateEditPage: React.FC = () => {
           </PermissionButton>
         ) : (
           <>
-            <PermissionButton menuCode={MENU_CODE} action="write" icon={<SaveOutlined />} loading={submitting} onClick={() => handleSave('DRAFT')}>
+            <PermissionButton menuCode={MENU_CODE} action="write" icon={<SaveOutlined />} loading={submitting} onClick={() => handleSave('DRAFT')} style={{ background: '#6b7280', borderColor: '#6b7280', color: '#fff' }}>
               บันทึกร่าง
             </PermissionButton>
             <PermissionButton

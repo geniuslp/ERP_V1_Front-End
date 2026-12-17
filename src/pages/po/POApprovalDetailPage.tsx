@@ -685,6 +685,7 @@ const POApprovalDetailPage: React.FC = () => {
         })()}
       </div>
 
+
       {po.attachments && 'memo' in po.attachments && (
         <AttachmentSection title="ไฟล์แนบจาก Memo" items={po.attachments.memo ?? []} compact={isMobile} />
       )}

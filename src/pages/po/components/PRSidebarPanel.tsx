@@ -5,6 +5,7 @@ import axios from 'axios'
 import dayjs from 'dayjs'
 import { useNavigate } from 'react-router-dom'
 import { useAppSelector } from '@/store'
+import { useReferenceVisibility } from '@/hooks/useReferenceVisibility'
 import type { PRListItem, PRLineWithPOStatus, PRPriceHistoryEntry } from '@/types/pr'
 import { ORDER_TYPE_LABEL } from '@/constants/orderTypes'
 import { formatCostCodeDisplay } from '@/utils/costCode'
@@ -117,6 +118,10 @@ const PRSidebarPanel: React.FC<PRSidebarPanelProps> = ({
   const [search, setSearch] = useState('')
   // which kind of Memo the PR came from: project Memo (blue) or Memo PD of Production (orange)
   const [memoKind, setMemoKind] = useState<'PROJECT' | 'PD'>('PROJECT')
+  // Per-user ticks (Users page, Supply Chain only): which of the Project / Production tabs this user may see.
+  const { showProject, showProduction } = useReferenceVisibility()
+  const firstKind: 'PROJECT' | 'PD' = showProject ? 'PROJECT' : 'PD'
+  const noTabs = !showProject && !showProduction
 
   const [detailLoading, setDetailLoading] = useState(false)
   const [detailPr, setDetailPr] = useState<PrDetailHeader | null>(null)
@@ -153,11 +158,12 @@ const PRSidebarPanel: React.FC<PRSidebarPanelProps> = ({
     if (open) {
       setView('list')
       setSearch('')
-      setMemoKind('PROJECT')
+      setMemoKind(firstKind)
     }
-  }, [open])
+  }, [open, firstKind])
 
   const filteredOptions = prOptions.filter((pr) => {
+    if (noTabs) return false
     if (memoKind === 'PD' && !pr.memo_pd_no) return false
     if (memoKind === 'PROJECT' && pr.memo_pd_no) return false
     if (!search.trim()) return true
@@ -572,9 +578,9 @@ const PRSidebarPanel: React.FC<PRSidebarPanelProps> = ({
               />
               <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                 {([
-                  { value: 'PROJECT', label: 'Project', color: '#16a34a', bg: '#f0fdf4', count: prOptions.filter((p) => !p.memo_pd_no).length },
+                  { value: 'PROJECT', label: 'Project', color: '#1d4ed8', bg: '#eff6ff', count: prOptions.filter((p) => !p.memo_pd_no).length },
                   { value: 'PD', label: 'Production', color: '#d97706', bg: '#fffbeb', count: prOptions.filter((p) => p.memo_pd_no).length },
-                ] as const).map((t) => {
+                ] as const).filter((t) => (t.value === 'PROJECT' ? showProject : showProduction)).map((t) => {
                   const active = memoKind === t.value
                   return (
                     <div
@@ -602,7 +608,7 @@ const PRSidebarPanel: React.FC<PRSidebarPanelProps> = ({
                   <Spin />
                 </div>
               ) : filteredOptions.length === 0 ? (
-                <Empty description={prOptions.length === 0 ? 'ไม่มี PR ที่ยังดึงได้' : 'ไม่พบ PR ที่ค้นหา'} />
+                <Empty description={noTabs ? 'บัญชีนี้ไม่ได้รับสิทธิ์ดู Reference' : prOptions.length === 0 ? 'ไม่มี PR ที่ยังดึงได้' : 'ไม่พบ PR ที่ค้นหา'} />
               ) : (
                 filteredOptions.map((pr) => (
                   <div

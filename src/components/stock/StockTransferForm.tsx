@@ -347,10 +347,9 @@ const StockTransferForm: React.FC<Props> = ({ transferType, menuCode, title, bre
         <PermissionButton
           menuCode={menuCode}
           action="write"
-          type="primary"
           loading={saving}
           onClick={handleSave}
-          style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none', boxShadow: '0 4px 16px rgba(37,99,235,0.4)' }}
+          style={{ background: '#6b7280', border: 'none', color: '#fff' }}
         >
           บันทึกร่าง
         </PermissionButton>

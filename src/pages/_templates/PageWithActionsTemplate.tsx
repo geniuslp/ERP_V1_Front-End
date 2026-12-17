@@ -33,7 +33,7 @@ function ActionBarTemplate({ submitting, onSaveDraft, onSubmit, onEdit, onCancel
           </PermissionButton>
         )}
         {onSaveDraft && (
-          <PermissionButton action="write" menuCode={MENU_CODE} icon={<SaveOutlined />} loading={submitting} disabled={submitting} onClick={onSaveDraft}>
+          <PermissionButton action="write" menuCode={MENU_CODE} icon={<SaveOutlined />} loading={submitting} disabled={submitting} onClick={onSaveDraft} style={{ background: '#6b7280', borderColor: '#6b7280', color: '#fff' }}>
             บันทึกร่าง
           </PermissionButton>
         )}

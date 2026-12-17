@@ -1978,6 +1978,7 @@ const POCreatePage: React.FC = () => {
                     loading={submitting}
                     disabled={submitting || (isEdit && !canEdit)}
                     onClick={() => handleSubmit('DRAFT')}
+                    style={!(isEdit && !canEdit) ? { background: '#6b7280', borderColor: '#6b7280', color: '#fff' } : undefined}
                   >
                     บันทึกร่าง
                   </PermissionButton>

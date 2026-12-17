@@ -1213,10 +1213,10 @@ const SupplierPage: React.FC = () => {
               scroll={{ x: 1780 }}
             />
             <Button
-              type="dashed"
+              type="primary"
               icon={<PlusOutlined />}
               onClick={addBulkRow}
-              style={{ marginTop: 12, width: '100%' }}
+              style={{ marginTop: 12, width: '100%', background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none' }}
             >
               เพิ่มแถว
             </Button>

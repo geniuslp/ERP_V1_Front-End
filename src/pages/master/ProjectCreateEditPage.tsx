@@ -619,8 +619,10 @@ const ProjectCreateEditPage: React.FC = () => {
                 />
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
                   <Button
+                    type="primary"
                     icon={<PlusOutlined />}
                     onClick={() => setJobRows((rows) => [...rows, { key: newKey(), share_percent: null }])}
+                    style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none' }}
                   >
                     เพิ่มประเภทงาน
                   </Button>

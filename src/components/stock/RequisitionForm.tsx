@@ -318,7 +318,7 @@ const RequisitionForm: React.FC<Props> = ({ mode, borrowId }) => {
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
             <Button onClick={() => navigate('/stock/requisition')}>ยกเลิก</Button>
-            <PermissionButton menuCode={MENU_CODE} action="write" loading={saving} onClick={() => handleSave('DRAFT')}>
+            <PermissionButton menuCode={MENU_CODE} action="write" loading={saving} onClick={() => handleSave('DRAFT')} style={{ background: '#6b7280', borderColor: '#6b7280', color: '#fff' }}>
               บันทึกร่าง
             </PermissionButton>
             <PermissionButton

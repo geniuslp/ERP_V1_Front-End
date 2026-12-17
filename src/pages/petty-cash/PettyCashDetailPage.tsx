@@ -208,15 +208,19 @@ const PettyCashDetailPage: React.FC = () => {
       title: 'รหัสวัสดุ / รายการ',
       key: 'mat',
       // No material code: the typed item name lives in description (mat_code is null).
-      render: (_: unknown, r: any) =>
-        r.mat_code ? (
-          <div>
-            <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{r.mat_code}</span>
-            <div style={{ fontSize: 13 }}>{r.item_name}</div>
-          </div>
-        ) : (
-          <div style={{ fontSize: 13 }}>{r.description || r.item_name || '—'}</div>
-        ),
+      render: (_: unknown, r: any) => (
+        <>
+          {r.mat_code ? (
+            <div>
+              <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{r.mat_code}</span>
+              <div style={{ fontSize: 13 }}>{r.item_name}</div>
+            </div>
+          ) : (
+            <div style={{ fontSize: 13 }}>{r.description || r.item_name || '—'}</div>
+          )}
+          {r.from_po && <Tag color="blue" style={{ margin: 0 }}>เบิกจาก PO</Tag>}
+        </>
+      ),
     },
     {
       title: 'Stock อ้างอิง',

@@ -158,7 +158,8 @@ interface SidebarMenuProps {
 
 // Frontend-only override: PR/PO "ตรวจสอบสถานะ" pages were consolidated into the history
 // pages — hide these two menu entries regardless of the backend is_active/permission flags.
-const HIDDEN_MENU_CODES = ['MENU_PR_STATUS', 'MENU_PO_STATUS']
+// IC PO Receive / PO Return are only reached through ข้อมูลโครงการสำหรับ IC (needs a projectId), so no direct menu entry.
+const HIDDEN_MENU_CODES = ['MENU_PR_STATUS', 'MENU_PO_STATUS', 'MENU_IC_PO_RECEIVE', 'MENU_IC_PO_RETURN']
 
 // First Latin letter or Thai consonant of a menu name (skips leading Thai vowels/marks like เ แ โ);
 // falls back to the first character.

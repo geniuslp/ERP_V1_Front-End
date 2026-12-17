@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Button, Modal, Radio, message } from 'antd'
+import { Button, Modal, Space, message } from 'antd'
 import type { ButtonProps } from 'antd'
 import { PrinterOutlined } from '@ant-design/icons'
 import { useAppSelector } from '@/store'
@@ -82,24 +82,24 @@ const WorkOrderPrintTrigger: React.FC<Props> = ({ id, getFormData, buttonProps, 
         {label}
       </Button>
 
-      <Modal
-        title="เลือกรูปแบบเอกสาร"
-        open={pickerOpen}
-        onCancel={() => setPickerOpen(false)}
-        onOk={handleConfirm}
-        confirmLoading={loading}
-        okText="🖨️ พิมพ์ / บันทึกเป็น PDF"
-        cancelText="ยกเลิก"
-      >
-        <Radio.Group
-          value={template}
-          onChange={(e) => setTemplate(e.target.value)}
-          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-        >
-          {TEMPLATE_OPTIONS.map((o) => (
-            <Radio key={o.value} value={o.value}>{o.label}</Radio>
+      {/* Same look as the print picker of Memo PD: one click per template. */}
+      <Modal title="เลือกใบที่ต้องการพิมพ์" open={pickerOpen} footer={null} width={420} onCancel={() => setPickerOpen(false)}>
+        <Space direction="vertical" size={12} style={{ width: '100%', marginTop: 8 }}>
+          {TEMPLATE_OPTIONS.map((o, i) => (
+            <Button
+              key={o.value}
+              block
+              size="large"
+              style={{ justifyContent: 'flex-start', paddingInline: 40 }} // left aligned so 1. and 2. start at the same point
+              icon={<PrinterOutlined />}
+              loading={loading && pickedTemplate === o.value}
+              disabled={loading && pickedTemplate !== o.value}
+              onClick={() => { setTemplate(o.value); handleConfirm() }}
+            >
+              {i + 1}. {o.label}
+            </Button>
           ))}
-        </Radio.Group>
+        </Space>
       </Modal>
 
       {printData && (

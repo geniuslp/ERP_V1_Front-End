@@ -618,6 +618,18 @@ body {
 .ant-btn.ant-btn-primary:not(:disabled):not(.ant-btn-disabled):has(.anticon-edit):hover {
   background: var(--btn-edit-hover) !important; border-color: var(--btn-edit-hover) !important;
 }
+.ant-btn.btn-gray-light:not(:disabled):not(.ant-btn-disabled) {
+  background: #e5e7eb !important; border-color: #d1d5db !important; color: #374151 !important;
+}
+.ant-btn.btn-gray-light:not(:disabled):not(.ant-btn-disabled):hover {
+  background: #d1d5db !important; border-color: #9ca3af !important; color: #1f2937 !important;
+}
+.ant-btn.btn-yellow:not(:disabled):not(.ant-btn-disabled) {
+  background: #facc15 !important; border-color: #facc15 !important; color: #1f2937 !important;
+}
+.ant-btn.btn-yellow:not(:disabled):not(.ant-btn-disabled):hover {
+  background: #eab308 !important; border-color: #eab308 !important; color: #1f2937 !important;
+}
 .ant-btn.ant-btn-primary.btn-cancel-red:not(:disabled):not(.ant-btn-disabled) {
   background: var(--btn-cancel) !important; border-color: var(--btn-cancel) !important; color: #fff !important;
 }

@@ -875,7 +875,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
       <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
         <Button
           icon={<CalculatorOutlined />}
-          type={taxOpen ? 'primary' : 'default'}
+          className="btn-gray-light"
           onClick={onTaxToggle}
           size="small"
         >
@@ -1066,7 +1066,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
                     }}>
                       <span style={{ fontSize: 13, fontWeight: 500 }}>ยอดรวมสุทธิ</span>
                       <span style={{ fontSize: 15, fontWeight: 500, color: '#1e40af' }}>
-                        ฿ {net.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                        ฿ {net.toLocaleString('th-TH', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
                       </span>
                     </div>
                   </div>
@@ -1078,7 +1078,12 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
       />
 
       <div style={{ marginTop: 12 }}>
-        <Button icon={<SearchOutlined />} size="small" onClick={() => setPickerOpen(true)}>
+        <Button
+          type="primary"
+          icon={<SearchOutlined />}
+          onClick={() => setPickerOpen(true)}
+          style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none' }}
+        >
           เลือกจากรายการวัสดุ
         </Button>
       </div>

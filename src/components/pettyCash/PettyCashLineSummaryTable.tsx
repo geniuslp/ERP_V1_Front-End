@@ -34,7 +34,12 @@ const PettyCashLineSummaryTable: React.FC<Props> = ({ items, canEdit, onOpenLine
     {
       title: 'Expense',
       key: 'expense',
-      render: (_v, r) => (r.isNew ? '-' : r.description || r.mat_name_th || '-'),
+      render: (_v, r) => (r.isNew ? '-' : (
+        <>
+          {r.description || r.mat_name_th || '-'}
+          {r.from_po && <Tag color="blue" style={{ marginLeft: 8 }}>เบิกจาก PO</Tag>}
+        </>
+      )),
     },
     {
       title: 'ประเภท',

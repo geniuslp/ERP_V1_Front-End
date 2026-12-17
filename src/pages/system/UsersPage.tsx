@@ -54,9 +54,17 @@ const UsersPage: React.FC = () => {
   // false = the stored warehouses could not be loaded, so saving must not overwrite them.
   const [warehousesLoaded, setWarehousesLoaded] = useState(true)
 
-  const saveWarehouses = (userId: string, values: { warehouseCodes?: string[]; isScProject?: boolean }) =>
+  const saveWarehouses = (
+    userId: string,
+    values: { warehouseCodes?: string[]; isScProject?: boolean; refSeeProject?: boolean; refSeeProduction?: boolean },
+  ) =>
     axios.put(`${BASE_URL}/users/${userId}/warehouses`,
-      { warehouse_codes: values.warehouseCodes ?? [], is_sc_project: values.isScProject ?? false },
+      {
+        warehouse_codes: values.warehouseCodes ?? [],
+        is_sc_project: values.isScProject ?? false,
+        ref_see_project: values.refSeeProject ?? true,
+        ref_see_production: values.refSeeProduction ?? true,
+      },
       { headers: { Authorization: `Bearer ${accessToken}` } })
 
   const saveLimits = (userId: string, values: unknown) =>
@@ -202,12 +210,16 @@ const UsersPage: React.FC = () => {
 
     let warehouseCodes: string[] = []
     let isScProject = false
+    let refSeeProject = true
+    let refSeeProduction = true
     try {
       const res = await axios.get(`${BASE_URL}/users/${r.id}/warehouses`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       })
       warehouseCodes = res.data?.data ?? []
       isScProject = !!res.data?.is_sc_project
+      refSeeProject = res.data?.ref_see_project ?? true
+      refSeeProduction = res.data?.ref_see_production ?? true
       setWarehousesLoaded(true)
     } catch {
       setWarehousesLoaded(false)
@@ -218,6 +230,8 @@ const UsersPage: React.FC = () => {
       ...limitValues,
       warehouseCodes,
       isScProject,
+      refSeeProject,
+      refSeeProduction,
       username: r.username,
       fullName: r.fullName,
       fullNameTh: r.fullNameTh,
@@ -464,7 +478,8 @@ const UsersPage: React.FC = () => {
             }
           }
 
-          if (newUserId && (values.warehouseCodes?.length || values.isScProject)) {
+          if (newUserId && (values.warehouseCodes?.length || values.isScProject
+            || values.refSeeProject === false || values.refSeeProduction === false)) {
             try {
               await saveWarehouses(String(newUserId), values)
             } catch {
