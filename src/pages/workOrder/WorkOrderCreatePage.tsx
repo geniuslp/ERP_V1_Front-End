@@ -213,9 +213,11 @@ const WorkOrderCreatePage: React.FC = () => {
   const advancePctOption = ADVANCE_PCT_VALUES.find((v) => Math.abs(v - displayedAdvancePct) < 0.01)
   const advanceExceeds = advanceAmount > contractBase
   const calcAdvanceAmount = (contract: number, pct: number) => Math.round((contract * pct / 100 + Number.EPSILON) * 100) / 100
+  // true once the user types the 7.1 amount: a typed amount is never recalculated from the % again.
+  const advanceTypedRef = useRef(false)
   // Create mode: the amount follows the selected % when the contract value changes.
   useEffect(() => {
-    if (isEdit) return
+    if (isEdit || advanceTypedRef.current) return
     form.setFieldValue('advance_deduct_amount', calcAdvanceAmount(contractBase, Number(form.getFieldValue('advance_deduct_pct')) || 0))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contractBase, isEdit])
@@ -1059,17 +1061,19 @@ const WorkOrderCreatePage: React.FC = () => {
                         <Form.Item
                           label={<span style={labelStyle}>เงินล่วงหน้า (%)</span>}
                           style={{ marginBottom: 0 }}
-                          extra={advancePctOption === undefined && advanceAmount > 0
-                            ? `สัดส่วนปัจจุบัน ${displayedAdvancePct.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}% (คำนวณจากจำนวนเงินที่หัก)`
-                            : undefined}
+                          extra="เลือก % หรือกรอกจำนวนเงินก็ได้ อีกช่องจะคำนวณให้"
                         >
                           <Select
                             allowClear
                             style={fieldStyle}
-                            value={advancePctOption}
-                            options={ADVANCE_PCT_OPTIONS}
+                            // A typed amount that is not one of the preset percentages is shown as its own %.
+                            value={advancePctOption ?? (advanceAmount > 0 && contractBase > 0 ? displayedAdvancePct : undefined)}
+                            options={advancePctOption === undefined && advanceAmount > 0 && contractBase > 0
+                              ? [...ADVANCE_PCT_OPTIONS, { value: displayedAdvancePct, label: `${displayedAdvancePct.toLocaleString('th-TH', { maximumFractionDigits: 2 })}%` }]
+                              : ADVANCE_PCT_OPTIONS}
                             onChange={(v?: number) => {
                               const pct = Number(v) || 0
+                              advanceTypedRef.current = false
                               form.setFieldsValue({
                                 advance_deduct_pct: pct,
                                 advance_deduct_amount: calcAdvanceAmount(contractBase, pct),
@@ -1085,10 +1089,24 @@ const WorkOrderCreatePage: React.FC = () => {
                           validateStatus={advanceExceeds ? 'error' : undefined}
                           help={advanceExceeds ? 'จำนวนเงินที่หักคืนเกินมูลค่าสัญญา' : undefined}
                         >
-                          <Input
-                            style={fieldStyle}
-                            readOnly
-                            value={advanceAmount.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          <InputNumber<number>
+                            style={{ ...fieldStyle, width: '100%' }}
+                            min={0}
+                            precision={2}
+                            placeholder="0.00"
+                            value={advanceAmount}
+                            formatter={(v, info) => (info.userTyping
+                              ? info.input
+                              : (Number(v) || 0).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}
+                            parser={(t) => Number((t ?? '').replace(/,/g, ''))}
+                            onChange={(v) => {
+                              const amount = Number(v) || 0
+                              advanceTypedRef.current = true
+                              form.setFieldsValue({
+                                advance_deduct_amount: amount,
+                                advance_deduct_pct: contractBase > 0 ? Math.round((amount / contractBase * 100 + Number.EPSILON) * 100) / 100 : 0,
+                              })
+                            }}
                           />
                         </Form.Item>
                       </Col>
@@ -1328,6 +1346,7 @@ const WorkOrderCreatePage: React.FC = () => {
                             loading={saving}
                             disabled={advanceExceeds}
                             onClick={() => handleSaveWithLines(false)}
+                            style={!advanceExceeds ? { background: '#6b7280', borderColor: '#6b7280', color: '#fff' } : undefined}
                           >
                             บันทึกร่าง
                           </PermissionButton>
