@@ -343,6 +343,8 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
   onVatManualChange,
 }) => {
   const [pickerOpen, setPickerOpen] = useState(false)
+  // key of the row whose material is being changed
+  const [rowPickerKey, setRowPickerKey] = useState<string | null>(null)
   const [expandedKeys, setExpandedKeys] = useState<string[]>([])
   // key of the row whose Cost Code selection modal is open; null = closed
   const [costCodeModalRowKey, setCostCodeModalRowKey] = useState<string | null>(null)
@@ -440,6 +442,39 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
     }))
     onChange(renumber([...items, ...newRows]))
   }
+
+  // Change one manual row's material: qty, discounts, cost code and description stay; the price belonged to the
+  // old material, so it is cleared. Lines from a PR are tied to their PR line and cannot be changed.
+  const handleRowMaterialConfirm = (materials: Material[]) => {
+    const key = rowPickerKey
+    setRowPickerKey(null)
+    const m = materials[0]
+    const row = items.find((i) => i.key === key)
+    if (!m || !row || m.mat_code === row.mat_code) return
+    if (items.some((i) => i.key !== key && i.mat_code === m.mat_code)) {
+      message.warning(`มีวัสดุ ${m.mat_code} ในรายการแล้ว`)
+      return
+    }
+    onChange(items.map((i) => (i.key === key ? {
+      ...i,
+      mat_code: m.mat_code,
+      mat_name: m.mat_name_th,
+      unit_name: m.unit_name || 'Ea',
+      spec: m.spec_description ?? '',
+      brand_name: m.brand_name ?? '',
+      unit_price: 0,
+    } : i)))
+  }
+
+  // Manual rows: clicking the code or the name opens the material picker (PR rows are not clickable).
+  const changeMaterialProps = (r: POLineItem) => (r.is_from_pr ? { style: {} } : {
+    role: 'button' as const,
+    tabIndex: 0,
+    title: 'คลิกเพื่อเปลี่ยนวัสดุ',
+    style: { cursor: 'pointer', color: '#1d4ed8' },
+    onClick: () => setRowPickerKey(r.key),
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter') setRowPickerKey(r.key) },
+  })
 
   // Line discount (round 1), ส่วนลด 2 (round 2, % of what round 1 left — mirrors erp-api po_calc.go) and
   // this line's equal share of the Special Discount (ลดท้ายบิล).
@@ -577,7 +612,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
         const vat = (lineAmt - discAmt - disc2Of(r) - (showAvgInLines ? allocOf(r) : 0)) * 0.07
         return (
           <span style={{ color: '#ca8a04', fontSize: 12 }}>
-            +{vat.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+            +{vat.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         )
       },
@@ -620,7 +655,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
         const wht = (lineAmt - discAmt - disc2Of(r) - (showAvgInLines ? allocOf(r) : 0)) * rate
         return (
           <span style={{ color: '#dc2626', fontSize: 12 }}>
-            -{wht.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+            -{wht.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         )
       },
@@ -643,7 +678,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
         const net = afterDisc + vat - wht
         return (
           <span style={{ fontWeight: 500, color: '#1e40af' }}>
-            {net.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+            {net.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
         )
       },
@@ -700,8 +735,8 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
       title: 'รหัสวัสดุ',
       dataIndex: 'mat_code',
       width: 110,
-      render: (v: string) => (
-        <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{v}</span>
+      render: (v: string, r: POLineItem) => (
+        <span {...changeMaterialProps(r)} style={{ fontFamily: 'monospace', fontSize: 13, ...changeMaterialProps(r).style }}>{v}</span>
       ),
     },
     {
@@ -715,7 +750,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
               <Tag icon={<LinkOutlined />} color="blue" style={{ margin: 0 }} />
             </Tooltip>
           )}
-          <span style={{ fontSize: 13 }}>{formatItemLabel(r.mat_name, r.spec, r.brand_name)}</span>
+          <span {...changeMaterialProps(r)} style={{ fontSize: 13, ...changeMaterialProps(r).style }}>{formatItemLabel(r.mat_name, r.spec, r.brand_name)}</span>
         </Space>
       ),
     },
@@ -937,7 +972,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
                     <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 48 }}>
                       <span style={{ fontSize: 12, color: '#64748b' }}>ยอดรวมก่อนลด</span>
                       <span style={{ fontSize: 12, fontWeight: 500 }}>
-                        ฿ {subtotal.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                        ฿ {subtotal.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
 
@@ -945,7 +980,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
                       <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 48 }}>
                         <span style={{ fontSize: 12, color: '#64748b' }}>ส่วนลด{showAvgInLines ? ' (รวม Special เฉลี่ย)' : ''}</span>
                         <span style={{ fontSize: 12, fontWeight: 500, color: '#22c55e' }}>
-                          - ฿ {totalDisc.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                          - ฿ {totalDisc.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
                     )}
@@ -1051,7 +1086,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
                       <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 48 }}>
                         <span style={{ fontSize: 12, color: '#64748b' }}>WHT</span>
                         <span style={{ fontSize: 12, fontWeight: 500, color: '#dc2626' }}>
-                          - ฿ {totalWht.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                          - ฿ {totalWht.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
                     )}
@@ -1067,7 +1102,7 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
                     }}>
                       <span style={{ fontSize: 13, fontWeight: 500 }}>ยอดรวมสุทธิ</span>
                       <span style={{ fontSize: 15, fontWeight: 500, color: '#1e40af' }}>
-                        ฿ {net.toLocaleString('th-TH', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}
+                        ฿ {net.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </span>
                     </div>
                   </div>
@@ -1093,6 +1128,16 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
         open={pickerOpen}
         onClose={() => setPickerOpen(false)}
         onConfirm={handleMaterialConfirm}
+        showStockLookup
+        hasCostSubgroup
+        compact
+      />
+
+      <MaterialPickerModal
+        singleSelect
+        open={rowPickerKey !== null}
+        onClose={() => setRowPickerKey(null)}
+        onConfirm={handleRowMaterialConfirm}
         showStockLookup
         hasCostSubgroup
         compact

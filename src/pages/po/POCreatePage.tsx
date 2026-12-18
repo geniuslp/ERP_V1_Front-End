@@ -1206,7 +1206,7 @@ const POCreatePage: React.FC = () => {
           <div>
             <div>ผู้ขาย: {supplierLabel ?? '-'}</div>
             <div>จำนวนรายการ: {items.length}</div>
-            <div>มูลค่ารวม: ฿ {total.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</div>
+            <div>มูลค่ารวม: ฿ {total.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
           </div>
         ),
         // Modal.confirm doesn't run doSubmit (and therefore never resets the

@@ -229,7 +229,11 @@ renders a logo/remote image.**
 `APPROVED`/`CANCELLED`. Editing while `PENDING_APPROVAL` does **not** reset status or reassign
 `approver_id` — the in-flight approval just continues against the edited content.
 
-**PR line editing restrictions.** `PRItemsTable.tsx` — a line loaded from the existing PR
+**PR line material CAN be changed on saved lines (owner's request 2026-12-18, supersedes the lock below).** Click the
+MatCode / รายการ box. The edit page sends lines without `id`, so the backend replaces them (its "cannot change mat_code" check
+only applies to lines sent with an id). PO lines linked to a PR line stay locked.
+
+**PR line editing restrictions (superseded).** `PRItemsTable.tsx` — a line loaded from the existing PR
 (`isExisting: true`) locks `mat_code`; only `qty_requested` and delete stay available on it. Lines
 added fresh during the current edit session have no such lock. Don't "simplify" this by making all
 rows equally editable — the lock is intentional (existing lines may already have stock

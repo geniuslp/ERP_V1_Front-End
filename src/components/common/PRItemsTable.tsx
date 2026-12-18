@@ -32,9 +32,8 @@ interface PRItem {
   remark: string
   costSubgroupId: number | null
   costCodeLabel: string | null
-  // true only for lines seeded from an existing PR's initialItems (edit mode).
-  // Locks mat_code in place — changing the material requires deleting this
-  // line and adding a new one. Cost code stays editable on existing lines.
+  // true only for lines seeded from an existing PR's initialItems (edit mode): qty may be 0 and the stock lookup
+  // never flips ตัดสต็อก. Cleared when the user changes the line's material.
   isExisting?: boolean
   // Whether this line should be filled from central stock first (default) or
   // always ordered in full regardless of stock on hand.
@@ -256,7 +255,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
     })))
   }, [items])
   const [pickerOpen, setPickerOpen] = useState(false)
-  // key of a Memo-derived row whose material is being picked (single-row picker)
+  // key of the row whose material is being picked / changed (single-row picker)
   const [rowPickerKey, setRowPickerKey] = useState<string | null>(null)
   // key of the row whose Description/รายละเอียด textarea is expanded — same
   // expandable-row pattern as POItemsTable's renderDescription.
@@ -406,7 +405,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
     })
   }
 
-  // Single-row material pick for a Memo-derived line (uses the first selection).
+  // Pick or change the material of one row; qty, cost code and remark stay (saved lines too).
   const handleRowMaterialConfirm = (materials: Material[]) => {
     const key = rowPickerKey
     setRowPickerKey(null)
@@ -419,6 +418,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
       description: formatItemLabel(m.mat_name_th, m.spec_description, m.brand_name),
       spec: '',
       unit: m.unit_name || 'Ea',
+      isExisting: i.isExisting && i.code === m.mat_code,
     } : i)))
   }
 
@@ -510,24 +510,11 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
       dataIndex: 'code',
       width: 140,
       render: (_: unknown, r: PRItem) => {
-        if (readonly || r.isExisting) return <span style={{ fontSize: 13 }}>{r.code}</span>
-        if (r.memoLineId != null) {
-          return (
-            <Space.Compact style={{ width: '100%' }}>
-              <Input size="small" value={r.code} placeholder="เลือกวัสดุ" readOnly onClick={() => setRowPickerKey(r.key)} />
-              <Button size="small" icon={<SearchOutlined />} onClick={() => setRowPickerKey(r.key)} />
-            </Space.Compact>
-          )
-        }
+        if (readonly) return <span style={{ fontSize: 13 }}>{r.code}</span>
+        // click the box to pick or change the material
         return (
-          <div>
-            <Input
-              size="small"
-              value={r.code}
-              placeholder="รหัสสินค้า"
-              onChange={(e) => updateItem(r.key, 'code', e.target.value)}
-            />
-          </div>
+          <Input size="small" readOnly value={r.code} placeholder="เลือกวัสดุ" title="คลิกเพื่อเลือก / เปลี่ยนวัสดุ"
+            style={{ cursor: 'pointer' }} onClick={() => setRowPickerKey(r.key)} />
         )
       },
     },
@@ -541,9 +528,12 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
         ) : (
           <Input
             size="small"
+            readOnly
             value={r.description}
-            placeholder="ระบุรายการสินค้า/บริการ"
-            onChange={(e) => updateItem(r.key, 'description', e.target.value)}
+            placeholder="คลิกเพื่อเลือกวัสดุ"
+            title="คลิกเพื่อเลือก / เปลี่ยนวัสดุ"
+            style={{ cursor: 'pointer' }}
+            onClick={() => setRowPickerKey(r.key)}
           />
         ),
     },
@@ -749,6 +739,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
       />
 
       <MaterialPickerModal
+        singleSelect
         open={rowPickerKey !== null}
         onClose={() => setRowPickerKey(null)}
         onConfirm={handleRowMaterialConfirm}
