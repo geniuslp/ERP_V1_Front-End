@@ -14,6 +14,14 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'ERP'
   event.waitUntil(
     (async () => {
+      // Number on the app icon (like LINE). Set even when the banner is skipped below.
+      if (typeof data.badge === 'number' && self.navigator.setAppBadge) {
+        try {
+          await self.navigator.setAppBadge(data.badge) // 0 clears it
+        } catch (e) {
+          /* not supported here */
+        }
+      }
       // This device is looking at the app right now: the in-page toast already shows it, so skip the banner.
       // (Other devices of the same user still get theirs.) Any doubt -> show it.
       try {

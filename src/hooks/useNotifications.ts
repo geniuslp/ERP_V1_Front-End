@@ -31,6 +31,13 @@ function wsBase(): string {
 
 const MAX_ITEMS = 50
 
+// Number on the installed app's icon (like LINE). Browsers without the Badging API are left alone.
+function setIconBadge(count: number) {
+  const nav = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> }
+  const done = count > 0 ? nav.setAppBadge?.(count) : nav.clearAppBadge?.()
+  done?.catch(() => {})
+}
+
 /**
  * The bell's data: GET /notifications once, then new rows arrive live over WS /ws/notifications (token in the query
  * string). The socket reconnects with a growing delay; a reconnect re-fetches the list so nothing sent while it was
@@ -44,6 +51,7 @@ export function useNotifications(onPush?: (n: AppNotification) => void, refreshK
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   const [items, setItems] = useState<AppNotification[]>([])
   const [lastPushId, setLastPushId] = useState(0)
+  const [loaded, setLoaded] = useState(false) // do not clear the icon number before the list has arrived
   const onPushRef = useRef(onPush)
   onPushRef.current = onPush
 
@@ -58,10 +66,18 @@ export function useNotifications(onPush?: (n: AppNotification) => void, refreshK
         params: { limit: MAX_ITEMS },
       })
       setItems(Array.isArray(res.data?.data) ? res.data.data : [])
+      setLoaded(true)
     } catch {
       /* keep the previous list; the next reconnect retries */
     }
   }, [accessToken])
+
+  useEffect(() => {
+    if (loaded) setIconBadge(attention)
+  }, [loaded, attention])
+
+  // Signed out (the layout unmounts): take the number off the icon.
+  useEffect(() => () => setIconBadge(0), [])
 
   // Re-fetch on navigation so a decided document stops being "pending".
   useEffect(() => {
