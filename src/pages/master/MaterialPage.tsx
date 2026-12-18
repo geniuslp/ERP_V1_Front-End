@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/common/PageHeader'
 import { useAppSelector } from '@/store'
 import type { Material } from '@/types'
+import { usePermissionContext } from '@/contexts/PermissionContext'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8080/api/v1'
 
@@ -708,6 +709,8 @@ const readFileAsRows = (file: File, groups: GroupRaw[]): Promise<ParsedRow[]> =>
 
 // ── main page ────────────────────────────────────────────────────
 const MaterialPage: React.FC = () => {
+  const { can } = usePermissionContext()
+  const canAdd = can('MENU_MASTER_MATERIALS', 'write') // the add-rows and import panels
   const screens = Grid.useBreakpoint()
   const isMobile = screens.md === false
   const navigate = useNavigate()
@@ -1440,7 +1443,7 @@ const MaterialPage: React.FC = () => {
         </div>
 
         {/* insert rows */}
-        <div style={panelStyle}>
+        {canAdd && <div style={panelStyle}>
           <div style={panelHead}>
             <div>
               <Title level={5} style={{ margin: 0 }}>เพิ่มรายการใหม่</Title>
@@ -1484,10 +1487,10 @@ const MaterialPage: React.FC = () => {
               </>
             </div>
           </div>
-        </div>
+        </div>}
 
         {/* upload panel */}
-        <div style={{ ...panelStyle, marginTop: 20 }}>
+        {canAdd && <div style={{ ...panelStyle, marginTop: 20 }}>
           <div style={panelHead}>
             <div>
               <Title level={5} style={{ margin: 0 }}>อัปโหลดไฟล์เพื่ออัปเดตข้อมูล</Title>
@@ -1628,7 +1631,7 @@ const MaterialPage: React.FC = () => {
               </>
             )}
           </div>
-        </div>
+        </div>}
       </div>
 
       {/* edit modal */}

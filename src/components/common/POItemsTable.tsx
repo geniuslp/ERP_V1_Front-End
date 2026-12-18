@@ -12,7 +12,8 @@ import { Resizable, type ResizeCallbackData } from 'react-resizable'
 import 'react-resizable/css/styles.css'
 import TableScrollEnd from '@/components/common/TableScrollEnd'
 import MaterialPickerModal from '@/components/common/MaterialPickerModal'
-import CostCodeSelectionModal, { type CostCodeItem } from '@/components/common/CostCodeSelectionModal'
+import CostCodeTreeModal from '@/components/common/CostCodeTreeModal'
+import type { CostCodeItem } from '@/components/common/CostCodeSelectionModal'
 import type { Material } from '@/types'
 import type { POLineItem } from '@/types/po'
 import { useAppSelector } from '@/store'
@@ -1097,13 +1098,14 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
         compact
       />
 
-      <CostCodeSelectionModal
+      <CostCodeTreeModal
         open={costCodeModalRowKey !== null}
         onClose={() => setCostCodeModalRowKey(null)}
         onSelect={(item) => {
           if (costCodeModalRowKey) handleCostCodeSelect(costCodeModalRowKey, item)
         }}
         jobTypeCode={jobTypeCode}
+        projectCode={projectCode}
         ohOnly={ohOnly}
       />
 

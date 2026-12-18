@@ -17,6 +17,7 @@ import { useAppSelector } from '@/store'
 import { useNoCopy } from '@/hooks/useNoCopy'
 import { JOB_TYPES, type JobTypeOption } from '@/constants/jobTypes'
 import CostCodeJobTypeModal from './CostCodeJobTypeModal'
+import { usePermissionContext } from '@/contexts/PermissionContext'
 import { formatCostCodeDisplay } from '@/utils/costCode'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8080/api/v1'
@@ -409,6 +410,8 @@ const FAC_JOB_CODES = ['FS', 'FP', 'FB']
 const HIDDEN_JOB_CODES = ['DE', 'RE']
 
 const CostCodePage: React.FC = () => {
+  const { can } = usePermissionContext()
+  const canAdd = can('MENU_MASTER_COST_CODE', 'write') // the add-rows and import panels
   useNoCopy()
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   // Job Type tile grid → modal state (section a).
@@ -847,7 +850,7 @@ const CostCodePage: React.FC = () => {
         </Row>
 
         {/* insert rows */}
-        <div style={{ ...panelStyle, marginBottom: 20 }}>
+        {canAdd && <div style={{ ...panelStyle, marginBottom: 20 }}>
           <div style={panelHead}>
             <div>
               <Title level={5} style={{ margin: 0 }}>เพิ่มรายการใหม่</Title>
@@ -889,10 +892,10 @@ const CostCodePage: React.FC = () => {
               </Space>
             </Row>
           </div>
-        </div>
+        </div>}
 
         {/* upload panel */}
-        <div style={panelStyle}>
+        {canAdd && <div style={panelStyle}>
           <div style={panelHead}>
             <div>
               <Title level={5} style={{ margin: 0 }}>อัปโหลดไฟล์เพื่อนำเข้า Cost Code</Title>
@@ -1026,7 +1029,7 @@ const CostCodePage: React.FC = () => {
               </>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   )

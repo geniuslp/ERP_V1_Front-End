@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import PageHeader from '@/components/common/PageHeader'
 import { useAppSelector } from '@/store'
 import { materialMasterService } from '@/services/materialMaster.service'
+import PermissionGate from '@/components/permission/PermissionGate'
 import RenameMasterValueModal from '@/components/master/RenameMasterValueModal'
 import type { MaterialMasterOption, MasterLookupKind, RenameTarget } from '@/types/materialMaster'
 
@@ -278,13 +279,15 @@ const MaterialDetailPage: React.FC = () => {
                         onChange={handleGroupChange}
                       />
                     </Form.Item>
-                    <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
-                      <Button
-                        icon={<EditOutlined />}
-                        disabled={!groupId}
-                        onClick={() => openRename('group', groupId, groups.find((g) => g.id === groupId)?.name)}
-                      />
-                    </Tooltip>
+                    <PermissionGate menuCode="MENU_MASTER_MATERIALS" action="edit">
+                      <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
+                        <Button
+                          icon={<EditOutlined />}
+                          disabled={!groupId}
+                          onClick={() => openRename('group', groupId, groups.find((g) => g.id === groupId)?.name)}
+                        />
+                      </Tooltip>
+                    </PermissionGate>
                   </div>
                 </Form.Item>
               </Col>
@@ -304,13 +307,15 @@ const MaterialDetailPage: React.FC = () => {
                         onChange={handleSubgroupChange}
                       />
                     </Form.Item>
-                    <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
-                      <Button
-                        icon={<EditOutlined />}
-                        disabled={!subgroupId}
-                        onClick={() => openRename('subgroup', subgroupId, subgroups.find((s) => s.id === subgroupId)?.name)}
-                      />
-                    </Tooltip>
+                    <PermissionGate menuCode="MENU_MASTER_MATERIALS" action="edit">
+                      <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
+                        <Button
+                          icon={<EditOutlined />}
+                          disabled={!subgroupId}
+                          onClick={() => openRename('subgroup', subgroupId, subgroups.find((s) => s.id === subgroupId)?.name)}
+                        />
+                      </Tooltip>
+                    </PermissionGate>
                   </div>
                 </Form.Item>
               </Col>
@@ -330,13 +335,15 @@ const MaterialDetailPage: React.FC = () => {
                         onChange={handleMatNameChange}
                       />
                     </Form.Item>
-                    <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
-                      <Button
-                        icon={<EditOutlined />}
-                        disabled={!matNameId}
-                        onClick={() => openRename('mat_name', matNameId, matNames.find((m) => m.id === matNameId)?.name)}
-                      />
-                    </Tooltip>
+                    <PermissionGate menuCode="MENU_MASTER_MATERIALS" action="edit">
+                      <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
+                        <Button
+                          icon={<EditOutlined />}
+                          disabled={!matNameId}
+                          onClick={() => openRename('mat_name', matNameId, matNames.find((m) => m.id === matNameId)?.name)}
+                        />
+                      </Tooltip>
+                    </PermissionGate>
                   </div>
                 </Form.Item>
               </Col>
@@ -356,13 +363,15 @@ const MaterialDetailPage: React.FC = () => {
                         onChange={handleSpecChange}
                       />
                     </Form.Item>
-                    <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
-                      <Button
-                        icon={<EditOutlined />}
-                        disabled={!specId}
-                        onClick={() => openRename('spec', specId, specs.find((s) => s.id === specId)?.name ?? form.getFieldValue('spec_description'))}
-                      />
-                    </Tooltip>
+                    <PermissionGate menuCode="MENU_MASTER_MATERIALS" action="edit">
+                      <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
+                        <Button
+                          icon={<EditOutlined />}
+                          disabled={!specId}
+                          onClick={() => openRename('spec', specId, specs.find((s) => s.id === specId)?.name ?? form.getFieldValue('spec_description'))}
+                        />
+                      </Tooltip>
+                    </PermissionGate>
                   </div>
                 </Form.Item>
               </Col>
@@ -390,13 +399,15 @@ const MaterialDetailPage: React.FC = () => {
                         options={brands.map((b) => ({ value: b.id, label: b.label }))}
                       />
                     </Form.Item>
-                    <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
-                      <Button
-                        icon={<EditOutlined />}
-                        disabled={!brandId}
-                        onClick={() => openRename('brand', brandId, brands.find((b) => b.id === brandId)?.name)}
-                      />
-                    </Tooltip>
+                    <PermissionGate menuCode="MENU_MASTER_MATERIALS" action="edit">
+                      <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
+                        <Button
+                          icon={<EditOutlined />}
+                          disabled={!brandId}
+                          onClick={() => openRename('brand', brandId, brands.find((b) => b.id === brandId)?.name)}
+                        />
+                      </Tooltip>
+                    </PermissionGate>
                   </div>
                 </Form.Item>
               </Col>
@@ -414,13 +425,15 @@ const MaterialDetailPage: React.FC = () => {
                         options={units.map((u) => ({ value: u.id, label: u.label }))}
                       />
                     </Form.Item>
-                    <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
-                      <Button
-                        icon={<EditOutlined />}
-                        disabled={!unitId}
-                        onClick={() => openRename('unit', unitId, units.find((u) => u.id === unitId)?.name)}
-                      />
-                    </Tooltip>
+                    <PermissionGate menuCode="MENU_MASTER_MATERIALS" action="edit">
+                      <Tooltip title="แก้ไขนี้จะมีผลกับวัสดุอื่นที่ใช้ค่านี้ร่วมกันด้วย">
+                        <Button
+                          icon={<EditOutlined />}
+                          disabled={!unitId}
+                          onClick={() => openRename('unit', unitId, units.find((u) => u.id === unitId)?.name)}
+                        />
+                      </Tooltip>
+                    </PermissionGate>
                   </div>
                 </Form.Item>
               </Col>
@@ -436,14 +449,16 @@ const MaterialDetailPage: React.FC = () => {
 
       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
         <Button onClick={() => navigate('/master/materials')}>ยกเลิก</Button>
-        <Button
-          type="primary"
-          loading={saving}
-          onClick={handleSave}
-          style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none' }}
-        >
-          บันทึก
-        </Button>
+        <PermissionGate menuCode="MENU_MASTER_MATERIALS" action="edit">
+          <Button
+            type="primary"
+            loading={saving}
+            onClick={handleSave}
+            style={{ background: 'linear-gradient(135deg, #2563eb, #1d4ed8)', border: 'none' }}
+          >
+            บันทึก
+          </Button>
+        </PermissionGate>
       </div>
 
       <RenameMasterValueModal

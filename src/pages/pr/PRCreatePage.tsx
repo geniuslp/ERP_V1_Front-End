@@ -190,6 +190,8 @@ const PRCreatePage: React.FC = () => {
   const [selectedMemo, setSelectedMemo] = useState<Memo | null>(null)
   // Edit mode: the saved PR's own memo (its memo_id can't be changed after create)
   const [linkedMemoId, setLinkedMemoId] = useState<number | null>(null)
+  // Edit mode: the saved PR was opened from a Memo PD
+  const [savedFromPd, setSavedFromPd] = useState(false)
   // Bumped on a 409 (Memo line already taken) so the open Memo panel refetches.
   const [panelRefreshKey, setPanelRefreshKey] = useState(0)
   const [loadingExisting, setLoadingExisting] = useState(isEdit)
@@ -225,6 +227,11 @@ const PRCreatePage: React.FC = () => {
   // Project dropdown: GET /master/projects/options (all ACTIVE projects); the document's own project is merged in when it is CLOSED/INACTIVE.
   const { options: projects, projects: projectRows, loading: projectsLoading } = useProjectOptions({}, projectCode)
   const projectOptions = projects
+
+  // A Memo / Memo PD that carries a job fixes "ประเภท Job"; one without a job leaves the field open.
+  const memoJobLocked = Boolean(jobTypeCode) && (selectedMemo
+    ? Boolean((selectedMemo as any).job_code ?? selectedMemo.jobCode)
+    : selectedPd ? Boolean(selectedPd.job_code) : Boolean(linkedMemoId || savedFromPd))
 
   // job_code options restricted to the selected project's allowed job_codes[].
   // Falls back to the full JOB_TYPES list when no project is selected, the
@@ -399,6 +406,7 @@ const PRCreatePage: React.FC = () => {
         setSavedDeptName(raw.dept_name ?? undefined)
         setRemark(raw.remarks ?? '')
         setLinkedMemoId(raw.memo_id != null ? Number(raw.memo_id) : null)
+        setSavedFromPd(raw.memo_pd_id != null)
         setInitialLineItems(
           (raw.lines ?? []).map((l: any) => ({
             mat_code: l.mat_code,
@@ -895,13 +903,18 @@ const PRCreatePage: React.FC = () => {
                     placeholder={isOh || projectCode ? '- เลือกรายการ -' : 'กรุณาเลือกโครงการก่อน'}
                     style={{ width: '100%' }}
                     showSearch
-                    disabled={isOh || !projectCode}
+                    disabled={isOh || !projectCode || memoJobLocked}
                     filterOption={(input, option) =>
                       String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
                     }
                     options={jobOptions}
                   />
                 </Form.Item>
+                {memoJobLocked && !isOh && (
+                  <div style={{ fontSize: 11, color: '#60a5fa', marginTop: 4 }}>
+                    ล็อกตามประเภทงานของ Memo ที่เลือก
+                  </div>
+                )}
               </Field>
 
               <Field label="ผู้ขอซื้อ" required>

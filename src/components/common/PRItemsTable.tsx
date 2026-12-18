@@ -4,7 +4,8 @@ import { PlusOutlined, SearchOutlined, DeleteOutlined, CloseCircleFilled, FileTe
 import ConfirmDeleteButton from '@/components/common/ConfirmDeleteButton'
 import axios from 'axios'
 import MaterialPickerModal from '@/components/common/MaterialPickerModal'
-import CostCodeSelectionModal, { type CostCodeItem } from '@/components/common/CostCodeSelectionModal'
+import CostCodeTreeModal from '@/components/common/CostCodeTreeModal'
+import type { CostCodeItem } from '@/components/common/CostCodeSelectionModal'
 import type { Material, PROrderType } from '@/types'
 import { isOhOrderType } from '@/constants/orderTypes'
 import { useAppSelector } from '@/store'
@@ -755,13 +756,14 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
         hasCostSubgroup
       />
 
-      <CostCodeSelectionModal
+      <CostCodeTreeModal
         open={costCodeModalRowKey !== null}
         onClose={() => setCostCodeModalRowKey(null)}
         onSelect={(item) => {
           if (costCodeModalRowKey) handleCostCodeSelect(costCodeModalRowKey, item)
         }}
         jobTypeCode={jobTypeCode}
+        projectCode={projectCode}
         ohOnly={isOh}
       />
 

@@ -439,17 +439,23 @@ const CostCodeJobTypeModal: React.FC<Props> = ({ open, onClose, jobType }) => {
       title: '', key: 'action', width: 220,
       render: (_: unknown, r: GroupRow) => (
         <Space size={4}>
-          <Button size="small" onClick={() => { setAddSubgroupForGroup(r); addSubgroupForm.resetFields() }}>
-            + Subgroup
-          </Button>
-          <Button
-            size="small" icon={<EditOutlined />}
-            onClick={() => { setEditGroup(r); editGroupForm.setFieldsValue({ group_name: r.group_name }) }}
-          />
+          <PermissionGate menuCode={MENU_CODE} action="write">
+            <Button size="small" onClick={() => { setAddSubgroupForGroup(r); addSubgroupForm.resetFields() }}>
+              + Subgroup
+            </Button>
+          </PermissionGate>
+          <PermissionGate menuCode={MENU_CODE} action="edit">
+            <Button
+              size="small" icon={<EditOutlined />}
+              onClick={() => { setEditGroup(r); editGroupForm.setFieldsValue({ group_name: r.group_name }) }}
+            />
+          </PermissionGate>
           {r.is_active && (
-            <Popconfirm title="ยืนยันปิดใช้งาน Group นี้?" onConfirm={() => handleDeactivateGroup(r)}>
-              <Button size="small" danger icon={<StopOutlined />} />
-            </Popconfirm>
+            <PermissionGate menuCode={MENU_CODE} action="delete">
+              <Popconfirm title="ยืนยันปิดใช้งาน Group นี้?" onConfirm={() => handleDeactivateGroup(r)}>
+                <Button size="small" danger icon={<StopOutlined />} />
+              </Popconfirm>
+            </PermissionGate>
           )}
         </Space>
       ),
@@ -506,14 +512,18 @@ const CostCodeJobTypeModal: React.FC<Props> = ({ open, onClose, jobType }) => {
       title: '', key: 'action', width: 100,
       render: (_: unknown, r: SubgroupRow) => (
         <Space size={4}>
-          <Button
-            size="small" icon={<EditOutlined />}
-            onClick={() => { setEditSubgroup(r); editSubgroupForm.setFieldsValue({ subgroup_name: r.subgroup_name, is_head: !!r.is_head }) }}
-          />
+          <PermissionGate menuCode={MENU_CODE} action="edit">
+            <Button
+              size="small" icon={<EditOutlined />}
+              onClick={() => { setEditSubgroup(r); editSubgroupForm.setFieldsValue({ subgroup_name: r.subgroup_name, is_head: !!r.is_head }) }}
+            />
+          </PermissionGate>
           {r.is_active && (
-            <Popconfirm title="ยืนยันปิดใช้งาน Subgroup นี้?" onConfirm={() => handleDeactivateSubgroup(r)}>
-              <Button size="small" danger icon={<StopOutlined />} />
-            </Popconfirm>
+            <PermissionGate menuCode={MENU_CODE} action="delete">
+              <Popconfirm title="ยืนยันปิดใช้งาน Subgroup นี้?" onConfirm={() => handleDeactivateSubgroup(r)}>
+                <Button size="small" danger icon={<StopOutlined />} />
+              </Popconfirm>
+            </PermissionGate>
           )}
         </Space>
       ),
@@ -572,14 +582,16 @@ const CostCodeJobTypeModal: React.FC<Props> = ({ open, onClose, jobType }) => {
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
               />
-              <Button
-                type="primary" icon={<PlusOutlined />}
-                style={{ marginLeft: 'auto' }}
-                disabled={!jobId}
-                onClick={() => { addGroupForm.resetFields(); setAddGroupOpen(true) }}
-              >
-                เพิ่ม Group
-              </Button>
+              <PermissionGate menuCode={MENU_CODE} action="write">
+                <Button
+                  type="primary" icon={<PlusOutlined />}
+                  style={{ marginLeft: 'auto' }}
+                  disabled={!jobId}
+                  onClick={() => { addGroupForm.resetFields(); setAddGroupOpen(true) }}
+                >
+                  เพิ่ม Group
+                </Button>
+              </PermissionGate>
             </div>
             {majorRow && (
               <div style={{

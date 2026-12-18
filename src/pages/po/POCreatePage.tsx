@@ -206,6 +206,19 @@ const POCreatePage: React.FC = () => {
   const [selectedProjectCode, setSelectedProjectCode] = useState<string | null>(null)
   const [items, setItems] = useState<POLineItem[]>([])
   const [selectedPrId, setSelectedPrId] = useState<number | null>(null)
+
+  // Same rule as PR: a PO opened without a PR offers the project's job types only (no job types = all).
+  const jobOptions = useMemo(() => {
+    const codes = selectedPrId ? [] : projects.find((p) => p.value === watchedProjectCode)?.jobCodes ?? []
+    const all = JOB_TYPES.map((jt) => ({ value: jt.code, label: jt.label }))
+    const own = all.filter((o) => codes.includes(o.value))
+    return own.length > 0 ? own : all
+  }, [projects, watchedProjectCode, selectedPrId])
+  // A job the (new) project does not carry is cleared, as on the PR page. OH types keep their fixed 'G'.
+  useEffect(() => {
+    const job = form.getFieldValue('job_code')
+    if (!isOh && !selectedPrId && job && !jobOptions.some((o) => o.value === job)) form.setFieldValue('job_code', undefined)
+  }, [jobOptions])
   const [prDetailLoading, setPrDetailLoading] = useState(false)
   // Department of the linked PR: when it has one the PO's แผนก follows it (locked, backend takes it from the PR too);
   // a PR without a department leaves the field free. savedDeptName names a saved dept_code that is no longer active.
@@ -215,6 +228,8 @@ const POCreatePage: React.FC = () => {
   // form.setFieldsValue silently ignores `undefined` keys (treats them as
   // "leave unchanged"), so an undefined here would leave the previous PR's
   // stale value on screen instead of clearing it. Only `null` actually clears.
+  // The linked PR has a job: the PO keeps it (job field locked)
+  const [prHasJob, setPrHasJob] = useState(false)
   const [prAutoFill, setPrAutoFill] = useState<{
     requestedBy: number | null
     warehouseCode: string | null
@@ -647,6 +662,8 @@ const POCreatePage: React.FC = () => {
         // has a pr_id — in that case the PO's own saved values (already
         // populated by that same effect) must NOT be clobbered by whatever
         // the linked PR currently has.
+        setPrHasJob(Boolean(raw.job_code))
+
         if (!isUserPrSwitch.current) {
           return
         }
@@ -1647,11 +1664,12 @@ const POCreatePage: React.FC = () => {
                         <Select
                           placeholder="- เลือกรายการ -"
                           showSearch
-                          disabled={isOh}
+                          // Locked to the linked PR's job
+                          disabled={isOh || (Boolean(selectedPrId) && prHasJob && Boolean(jobTypeCode))}
                           filterOption={(input, option) =>
                             String(option?.label ?? '').toLowerCase().includes(input.toLowerCase())
                           }
-                          options={JOB_TYPES.map((jt) => ({ value: jt.code, label: jt.label }))}
+                          options={jobOptions}
                           onChange={handleJobTypeChange}
                         />
                       </Form.Item>
