@@ -128,8 +128,8 @@ const PettyCashCreatePage: React.FC = () => {
   const [employees, setEmployees] = useState<EmployeeOption[]>([])
   // dept_name is filled from the selected department; it also names a saved code that is no longer active.
   const savedDeptName: string | undefined = Form.useWatch('dept_name', form)
-  // Project dropdown: GET /master/projects/options (all ACTIVE projects); the document's own project is merged in when it is CLOSED/INACTIVE.
-  const { options: projects } = useProjectOptions({}, headerProjectCode)
+  // Project dropdown: GET /master/projects/options?scope=petty_cash (the caller's projects / warehouses); the document's own project is merged in when it is CLOSED/INACTIVE.
+  const { options: projects } = useProjectOptions({ scope: 'petty_cash' }, headerProjectCode)
 
   const [items, setItems] = useState<PettyCashLineForm[]>([])
   // Line modal: which action/row is open (null = closed).

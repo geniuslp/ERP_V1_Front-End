@@ -26,7 +26,8 @@ export interface ProjectOptionsParams {
   warehouse_only?: boolean
   exclude_warehouse?: boolean
   // 'related': a Project-department user (not Board / admin) gets only the projects they are responsible for or involved in.
-  scope?: 'related'
+  // 'petty_cash': own projects / picked warehouses unless Board, admin, Finance or SC Center.
+  scope?: 'related' | 'petty_cash'
 }
 
 export interface ProjectSelectOption {
