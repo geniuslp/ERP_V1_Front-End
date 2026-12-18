@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react'
-import { Button, Card, Col, ConfigProvider, Form, Input, InputNumber, Modal, Row, Select, Space, Switch, Table, Tag, Tooltip } from 'antd'
+import { Button, Card, Col, ConfigProvider, Form, Grid, Input, InputNumber, Modal, Row, Select, Space, Switch, Table, Tag, Tooltip } from 'antd'
 import { DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined, SearchOutlined } from '@ant-design/icons'
+import { Resizable, type ResizeCallbackData } from 'react-resizable'
+import 'react-resizable/css/styles.css'
 import MaterialPickerModal from '@/components/common/MaterialPickerModal'
 
 // DRAFT 1 of tab "รายละเอียดสินค้า" of Memo PD (1.2), built from the owner's sketch. UI only (no API yet).
@@ -94,6 +96,18 @@ const HEAD_MATERIAL = blockHead(BLOCK_MATERIAL, '#dbeafe')
 const HEAD_CALC = blockHead(BLOCK_CALC, '#fef3c7')
 const HEAD_IC = blockHead(BLOCK_IC, '#dcfce7')
 
+// Local react-resizable header cell, same pattern as the other tables (no shared component).
+const ResizableTitle: React.FC<React.HTMLAttributes<HTMLElement> & { width?: number; onResize?: (e: React.SyntheticEvent, data: ResizeCallbackData) => void }> = ({ onResize, width, ...rest }) => {
+  if (!width || !onResize) return <th {...rest} />
+  return (
+    <Resizable width={width} height={0} minConstraints={[50, 0]} onResize={onResize} draggableOpts={{ enableUserSelectHack: false }}
+      handle={<span className="react-resizable-handle" onClick={(e) => e.stopPropagation()}
+        style={{ position: 'absolute', right: -5, bottom: 0, top: 0, width: 10, cursor: 'col-resize', zIndex: 1 }} />}>
+      <th {...rest} style={{ ...rest.style, ...(rest.style?.position === 'sticky' ? {} : { position: 'relative' }) }} />
+    </Resizable>
+  )
+}
+
 interface Props {
   items: PDItem[]
   onChange: (items: PDItem[]) => void
@@ -108,6 +122,8 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
   const [form] = Form.useForm<PDItem>()
   const [modal, setModal] = useState<{ mode: Mode; key?: string } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const [colWidths, setColWidths] = useState<Record<string, number>>({})
+  const isMobile = Grid.useBreakpoint().md === false
 
   const w = Form.useWatch([], form) as Partial<PDItem> | undefined
   const storedPct = items.find((x) => x.key === modal?.key)?.scrap_pct
@@ -188,14 +204,13 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
         </Space>
       ),
     },
-    // Description has no width (it takes what is left), so widening No. also trims Description by about 10%
     { title: 'No.', width: 80, align: 'center' as const, render: (_: unknown, __: PDItem, i: number) => i + 1 },
     {
       title: 'ประเภท', dataIndex: 'item_type', width: 130,
       render: (v: PDItemType) => (v === 'SUPPORT_FITTING' ? <Tag color="purple">Support Fitting</Tag> : <Tag color="blue">Metal</Tag>),
     },
     { title: 'MatCode', dataIndex: 'mat_code', width: 130, render: (v: string) => v || <span style={{ color: '#dc2626' }}>ยังไม่ได้กรอก</span> },
-    { title: 'Description', dataIndex: 'mat_name', ellipsis: true },
+    { title: 'Description', dataIndex: 'mat_name', width: 280, ellipsis: true },
     { title: 'Qty.', dataIndex: 'qty', width: 80, align: 'right' as const, render: (v: number) => v },
     { title: 'Unit', dataIndex: 'unit', width: 70 },
     {
@@ -266,15 +281,56 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ], [items, docReadOnly, deptEditable, icEditable])
 
+  // every column can be dragged wider / narrower; widths are kept by column title
+  const sizedColumns = columns.map((c: any) => {
+    const width: number = colWidths[c.title] ?? c.width
+    return {
+      ...c,
+      width,
+      onHeaderCell: () => ({
+        ...c.onHeaderCell?.(),
+        width,
+        onResize: (_: React.SyntheticEvent, { size }: ResizeCallbackData) => setColWidths((p) => ({ ...p, [c.title]: size.width })),
+      }),
+    }
+  })
+
+  // Phones: one card per item instead of the wide table, with the same cell contents (and inputs)
+  const cell = (c: any, r: PDItem, i: number): React.ReactNode => {
+    const value = c.dataIndex ? (r as unknown as Record<string, unknown>)[c.dataIndex] : undefined
+    return c.render ? c.render(value, r, i) : (value as React.ReactNode) ?? '-'
+  }
+  const byTitle = (t: string) => columns.find((c: any) => c.title === t) as any
+  const mobileList = items.length === 0
+    ? <div style={{ textAlign: 'center', color: '#9ca3af', padding: 16 }}>ยังไม่มีรายการ</div>
+    : items.map((r, i) => (
+      <div key={r.key} style={{ border: '1px solid #dbeafe', borderRadius: 10, padding: 10, marginBottom: 10 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+          <Space size={8}><strong>{i + 1}.</strong>{cell(byTitle('ประเภท'), r, i)}</Space>
+          {cell(byTitle('Action'), r, i)}
+        </div>
+        {columns.filter((c: any) => !['Action', 'No.', 'ประเภท'].includes(c.title)).map((c: any) => (
+          <div key={c.title} style={{ display: 'flex', gap: 8, padding: '4px 0', borderTop: '1px solid #f1f5f9', fontSize: 13 }}>
+            <div style={{ flex: '0 0 40%', color: '#64748b' }}>{c.title}</div>
+            <div style={{ flex: 1, minWidth: 0, textAlign: 'right', wordBreak: 'break-word' }}>{cell(c, r, i)}</div>
+          </div>
+        ))}
+      </div>
+    ))
+
   return (
-    <Card style={cardStyle}>
+    <Card style={cardStyle} styles={isMobile ? { body: { padding: 10 } } : undefined}>
       {!docReadOnly && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
           <Button type="primary" icon={<PlusOutlined />} onClick={addRow}>เพิ่มรายการ</Button>
         </div>
       )}
-      <Table size="small" rowKey="key" pagination={false} dataSource={items} columns={columns} scroll={{ x: 1200 }}
-        locale={{ emptyText: 'ยังไม่มีรายการ — กด "เพิ่มรายการ"' }} />
+      {isMobile ? mobileList : (
+        <Table size="small" rowKey="key" pagination={false} dataSource={items} columns={sizedColumns}
+          components={{ header: { cell: ResizableTitle } }}
+          scroll={{ x: sizedColumns.reduce((sum, c) => sum + c.width, 0) }}
+          locale={{ emptyText: 'ยังไม่มีรายการ — กด "เพิ่มรายการ"' }} />
+      )}
 
       <Modal
         open={modal !== null}
@@ -312,7 +368,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
           {/* Step: Manual / Search */}
           <Card size="small" style={blockStyle(BLOCK_MATERIAL)} styles={HEAD_MATERIAL} title="1. ข้อมูลวัสดุ">
             <Row gutter={12}>
-              <Col span={6}>
+              <Col xs={24} md={6}>
                 {/* same as the IC add-line dialog: the search lives on MatCode, MatName is filled from the pick */}
                 <Form.Item name="mat_code" label="MatCode" rules={[{ required: true, message: 'กรุณาเลือกวัสดุ' }]}>
                   <Input readOnly allowClear={!readOnly} placeholder="- เลือกวัสดุ -" style={{ cursor: readOnly ? 'default' : 'pointer' }}
@@ -322,18 +378,18 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
                     onChange={(e) => { if (!e.target.value) form.setFieldsValue({ mat_code: '', mat_name: '' }) }} />
                 </Form.Item>
               </Col>
-              <Col span={10}>
+              <Col xs={24} md={10}>
                 <Form.Item name="mat_name" label="MatName">
                   {/* readOnly (not disabled) keeps the box white; it is filled from the MatCode pick */}
                   <Input readOnly />
                 </Form.Item>
               </Col>
-              <Col span={4}>
+              <Col xs={24} md={4}>
                 <Form.Item name="qty" label="Qty." rules={[{ required: true, message: 'ระบุจำนวน' }]}>
                   <InputNumber min={0} precision={2} style={{ width: '100%' }} />
                 </Form.Item>
               </Col>
-              <Col span={4}>
+              <Col xs={24} md={4}>
                 <Form.Item name="unit" label="Unit" rules={[{ required: true, message: 'ระบุหน่วย' }]}>
                   <Input />
                 </Form.Item>
@@ -346,7 +402,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
           <ConfigProvider componentDisabled={!isMetal || readOnly}>
           <Card size="small" style={{ ...blockStyle(BLOCK_CALC), opacity: isMetal ? 1 : 0.55 }} styles={HEAD_CALC} title="2. Net Bom / Scrap">
           <Row gutter={12} align="bottom">
-            <Col span={5}>
+            <Col xs={24} md={5}>
               <Form.Item label="ปริมาณตามแบบ Net Bom">
                 <Space.Compact style={{ width: '100%' }}>
                   <Form.Item name="net_bom" noStyle rules={[{ required: isMetal, type: 'number', min: 0.0001, message: 'ระบุปริมาณ Net Bom' }]}>
@@ -358,7 +414,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
                 </Space.Compact>
               </Form.Item>
             </Col>
-            <Col span={5}>
+            <Col xs={24} md={5}>
               <Form.Item label="น้ำหนักเต็ม/ความยาวเต็ม" required={isMetal}>
                 <Space.Compact style={{ width: '100%' }}>
                   <Form.Item name="full_weight" noStyle rules={[{ required: isMetal, message: 'ระบุน้ำหนักเต็ม' }]}>
@@ -370,7 +426,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
                 </Space.Compact>
               </Form.Item>
             </Col>
-            <Col span={5}>
+            <Col xs={24} md={5}>
               <Form.Item label="Scrap Qty." required={isMetal}>
                 <Space.Compact style={{ width: '100%' }}>
                   <Form.Item name="scrap_qty_plan" noStyle rules={[{ required: isMetal, message: 'ระบุ Scrap Qty.' }]}>
@@ -382,12 +438,12 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
                 </Space.Compact>
               </Form.Item>
             </Col>
-            <Col span={5}>
+            <Col xs={24} md={5}>
               <Form.Item label="% เผื่อ Qty. + Scrap">
                 <Input disabled value={`${planPct.toFixed(2)} %`} style={{ background: '#fef9c3', color: '#111827', fontWeight: 600 }} />
               </Form.Item>
             </Col>
-            <Col span={4}>
+            <Col xs={24} md={4}>
               <Form.Item name="dept_code" label="แผนกที่รับผิดชอบ">
                 {/* enabled only for the approver: the department is chosen when the document is approved */}
                 <Select disabled={!deptFillable} style={{ width: '100%' }} placeholder={deptFillable ? 'เลือกแผนก' : 'เลือกตอนอนุมัติ'} options={WORK_GROUPS} />
@@ -401,7 +457,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
           <ConfigProvider componentDisabled={!icOpen}>
           <Card size="small" style={{ ...blockStyle(BLOCK_IC), opacity: icOpen ? 1 : 0.55 }} styles={HEAD_IC} title="3. บันทึกโดย IC ภายหลัง (บันทึกได้เมื่อรับของเรียบร้อยแล้ว)">
             <Row gutter={12}>
-              <Col span={8}>
+              <Col xs={24} md={8}>
                 <Form.Item label="Qty. ที่เบิกใช้">
                   <Space.Compact style={{ width: '100%' }}>
                     <Form.Item name="used_qty" noStyle>
@@ -413,7 +469,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
                   </Space.Compact>
                 </Form.Item>
               </Col>
-              <Col span={8}>
+              <Col xs={24} md={8}>
                 <Form.Item label="Scrap Qty. ที่เกิดจริง">
                   <Space.Compact style={{ width: '100%' }}>
                     <Form.Item name="scrap_qty" noStyle>
@@ -425,7 +481,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
                   </Space.Compact>
                 </Form.Item>
               </Col>
-              <Col span={8}>
+              <Col xs={24} md={8}>
                 <Form.Item label="% Scrap จริง">
                   <Input disabled value={fPct == null ? '-' : `${fPct.toFixed(2)} %`} style={{ background: '#fef9c3', color: '#111827', fontWeight: 600 }} />
                 </Form.Item>
