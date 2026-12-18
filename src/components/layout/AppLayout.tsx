@@ -8,7 +8,7 @@ import TopNavMenu from './TopNavMenu'
 import { resetTopNavWidths } from './topNavData'
 import BrandLogo from '@/components/common/BrandLogo'
 import ChangePasswordModal from './ChangePasswordModal'
-import { APP_ENV } from '@/config/env'
+import { appPath, APP_ENV } from '@/config/env'
 import { useMyPendingApprovalCount } from '@/hooks/useMyPendingApprovalCount'
 import { useNotifications } from '@/hooks/useNotifications'
 import { usePushNotifications } from '@/hooks/usePushNotifications'
@@ -73,7 +73,9 @@ const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   const handleLogout = () => {
     dispatch(logout())
-    navigate('/login')
+    // Full page load (not navigate): drops every in-memory cache (dropdown lists, menus, permissions) so the next
+    // user on this browser never sees the previous user's data.
+    window.location.assign(appPath('login'))
   }
 
   const userMenuItems = [
