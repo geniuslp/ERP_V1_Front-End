@@ -21,7 +21,7 @@ import TaxSidebarPanel from '@/pages/po/components/TaxSidebarPanel'
 import { useAppSelector } from '@/store'
 import { workOrderService } from '@/services/workOrderService'
 import { WO_WORK_SYSTEM_LABEL, WO_CONTRACT_TYPE_OPTIONS, WO_CONTRACT_DESCRIPTION_LABEL } from '@/types/workOrder'
-import type { WorkOrderPayload, WorkOrderLine, WOAvailablePR } from '@/types/workOrder'
+import type { WorkOrderPayload, WorkOrderLine, WOAvailablePR, WOPRSource } from '@/types/workOrder'
 import { numberToThaiText } from '@/utils/thaiBahtText'
 import { WAREHOUSE_PROJECT_CODES } from '@/constants/warehouseProjects'
 import { useJobTypes } from '@/hooks/useJobTypeNames'
@@ -254,6 +254,8 @@ const WorkOrderCreatePage: React.FC = () => {
   // tab 2, and is saved as pr_id. Same idea as PO's PR sidebar, but the list is only approved PRs of type
   // PO/WO or WO that no other live WO uses.
   const [selectedPr, setSelectedPr] = useState<{ id: number; no: string } | null>(null)
+  // files of a PR picked in this session (undefined = show what the saved WO's PR has)
+  const [prFiles, setPrFiles] = useState<WOPRSource['files'] | undefined>(undefined)
   const [prPickerOpen, setPrPickerOpen] = useState(false)
   const [availablePRs, setAvailablePRs] = useState<WOAvailablePR[]>([])
   const [availablePRsLoading, setAvailablePRsLoading] = useState(false)
@@ -272,6 +274,7 @@ const WorkOrderCreatePage: React.FC = () => {
     try {
       const src = await workOrderService.getPRSource(accessToken, pr.pr_id)
       setSelectedPr({ id: src.pr_id, no: src.pr_no })
+      setPrFiles(src.files)
       // Tab 1: project (existing project only) and งานระบบ (the PR's job, when it is a WO system code).
       if (src.project_code) form.setFieldValue('project_choice', src.project_code)
       if (src.job_code && isWorkOrderSystemCode(src.job_code)) {
@@ -830,7 +833,7 @@ const WorkOrderCreatePage: React.FC = () => {
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                           <Button type="primary" onClick={openPrPicker}>{selectedPr ? 'เปลี่ยน PR' : 'ดึงข้อมูลจาก PR'}</Button>
                           {selectedPr && (
-                            <Tag color="blue" closable onClose={(e) => { e.preventDefault(); setSelectedPr(null) }} style={{ margin: 0, fontSize: 13 }}>
+                            <Tag color="blue" closable onClose={(e) => { e.preventDefault(); setSelectedPr(null); setPrFiles([]) }} style={{ margin: 0, fontSize: 13 }}>
                               {selectedPr.no}
                             </Tag>
                           )}
@@ -1205,7 +1208,7 @@ const WorkOrderCreatePage: React.FC = () => {
                     and are uploaded when บันทึกและไปต่อ creates the work order); once saved they upload at once. The finance-side
                     contractor log shows these files read-only on its "แนบไฟล์" tab. */}
                 <Card className="wo-block" title="11. ไฟล์แนบ (PDF / JPEG)" style={cardStyle}>
-                  <WOAttachmentPanel ref={attachRef} woId={woId} />
+                  <WOAttachmentPanel ref={attachRef} woId={woId} prFiles={prFiles} />
                   {/* Action bar — footer of this card: print on the left; cancel / continue on the right. */}
                   <div style={barStyle}>
                     <div style={groupStyle}>{printTrigger}</div>

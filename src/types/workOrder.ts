@@ -272,6 +272,8 @@ export interface WOPRSource {
   pr_no: string
   project_code: string | null
   job_code: string | null
+  // the PR's own attached files, shown (read-only) on the work order
+  files: { id: number; file_name: string; file_path: string; file_size?: number | null }[]
   lines: {
     cost_code: string | null
     mat_name: string | null

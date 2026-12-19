@@ -105,14 +105,14 @@ const MonthGrid: React.FC<{ year: number; month: number; byDay: Map<string, Trac
   while (cells.length < 42) cells.push(null)
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3, fontSize: 11, textAlign: 'center', marginBottom: 4 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3, fontSize: 14, textAlign: 'center', marginBottom: 6 }}>
         {['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map((d, i) => (
           <div key={d} style={{ color: i === 0 || i === 6 ? '#f87171' : '#94a3b8', fontWeight: 500 }}>{d}</div>
         ))}
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3 }}>
         {cells.map((d, i) => {
-          if (d === null) return <div key={`b${i}`} style={{ padding: '6px 0', lineHeight: '16px' }}>&nbsp;</div>
+          if (d === null) return <div key={`b${i}`} style={{ padding: '8px 0', lineHeight: '22px' }}>&nbsp;</div>
           const key = dayjs(new Date(year, month, d)).format('YYYY-MM-DD')
           const items = byDay.get(key)
           const weekend = (lead + d - 1) % 7 === 0 || (lead + d - 1) % 7 === 6
@@ -123,7 +123,7 @@ const MonthGrid: React.FC<{ year: number; month: number; byDay: Map<string, Trac
               onClick={items ? () => onPick(key) : undefined}
               title={items ? `${items.length} รายการ — คลิกเพื่อดูรายละเอียด` : undefined}
               style={{
-                position: 'relative', textAlign: 'center', padding: '6px 0', borderRadius: 8, fontSize: 12.5, lineHeight: '16px',
+                position: 'relative', textAlign: 'center', padding: '8px 0', borderRadius: 8, fontSize: 16, lineHeight: '22px',
                 cursor: items ? 'pointer' : 'default',
                 background: tone?.bg,
                 boxShadow: tone ? '0 2px 6px rgba(15,45,94,0.22)' : undefined,
@@ -135,8 +135,8 @@ const MonthGrid: React.FC<{ year: number; month: number; byDay: Map<string, Trac
               {d}
               {items && (
                 <span style={{
-                  position: 'absolute', top: -5, right: -3, minWidth: 14, height: 14, padding: '0 3px', borderRadius: 7,
-                  background: '#fff', color: tone!.badge, border: `1.5px solid ${tone!.badge}`, fontSize: 9, fontWeight: 700, lineHeight: '11px',
+                  position: 'absolute', top: -5, right: -3, minWidth: 17, height: 17, padding: '0 3px', borderRadius: 9,
+                  background: '#fff', color: tone!.badge, border: `1.5px solid ${tone!.badge}`, fontSize: 11, fontWeight: 700, lineHeight: '14px',
                 }}>{items.length}</span>
               )}
             </div>
@@ -303,23 +303,32 @@ const MaterialOnSitePage: React.FC = () => {
         </Card>
       ) : (
         <Card style={cardStyle} loading={loading}
-          title={<Space>Calendar Q1–Q4 <Select size="small" value={year} onChange={setYear} style={{ width: 90 }}
-            options={Array.from({ length: 7 }, (_, i) => dayjs().year() - 2 + i).map((y) => ({ value: y, label: y }))} /></Space>}
-          extra={<Space size={14} style={{ fontSize: 12, color: '#64748b' }}>
-            <span><span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 4, background: DAY_TONE.transit.bg, marginRight: 4, verticalAlign: -2 }} />In transit</span>
-            <span><span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 4, background: DAY_TONE.done.bg, marginRight: 4, verticalAlign: -2 }} />Delivered</span>
-            <span><span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 4, background: DAY_TONE.mixed.bg, marginRight: 4, verticalAlign: -2 }} />ทั้งสองสถานะ</span>
-            <span><span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: 4, boxShadow: 'inset 0 0 0 2px #2563eb', marginRight: 4, verticalAlign: -2 }} />วันนี้</span>
-          </Space>}>
+          styles={{ title: { overflow: 'visible', whiteSpace: 'normal' } }}
+          // year picker and legend share a wrapping title (not `extra`), so the picker stays visible on phones
+          title={
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 0' }}>
+              <Space wrap>
+                <span style={{ fontSize: 18 }}>Calendar Q1–Q4</span>
+                <Select value={year} onChange={setYear} style={{ width: 110 }}
+                  options={Array.from({ length: 7 }, (_, i) => dayjs().year() - 2 + i).map((y) => ({ value: y, label: y }))} />
+              </Space>
+              <Space size={14} wrap style={{ fontSize: 14, fontWeight: 400, color: '#64748b' }}>
+                  <span><span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: 4, background: DAY_TONE.transit.bg, marginRight: 4, verticalAlign: -2 }} />In transit</span>
+                  <span><span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: 4, background: DAY_TONE.done.bg, marginRight: 4, verticalAlign: -2 }} />Delivered</span>
+                  <span><span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: 4, background: DAY_TONE.mixed.bg, marginRight: 4, verticalAlign: -2 }} />ทั้งสองสถานะ</span>
+                  <span><span style={{ display: 'inline-block', width: 14, height: 14, borderRadius: 4, boxShadow: 'inset 0 0 0 2px #2563eb', marginRight: 4, verticalAlign: -2 }} />วันนี้</span>
+              </Space>
+            </div>
+          }>
           {[0, 1, 2, 3].map((q) => {
             const color = QUARTER_TONE[q]
             const count = rows.filter((r) => { const d = ymd(r.onsite_date); return d && Math.floor(dayjs(d).month() / 3) === q }).length
             return (
               <div key={q} style={{ marginBottom: q === 3 ? 0 : 20, background: QUARTER_TINT[q], borderRadius: 14, padding: 14 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
-                  <span style={{ background: color, color: '#fff', fontWeight: 700, fontSize: 13, padding: '2px 12px', borderRadius: 999 }}>Q{q + 1}</span>
-                  <span style={{ fontSize: 12, color: '#64748b' }}>{MONTHS[q * 3]} – {MONTHS[q * 3 + 2]}</span>
-                  {count > 0 && <span style={{ fontSize: 12, color }}>{count} รายการ</span>}
+                  <span style={{ background: color, color: '#fff', fontWeight: 700, fontSize: 16, padding: '2px 14px', borderRadius: 999 }}>Q{q + 1}</span>
+                  <span style={{ fontSize: 14, color: '#64748b' }}>{MONTHS[q * 3]} – {MONTHS[q * 3 + 2]}</span>
+                  {count > 0 && <span style={{ fontSize: 14, color }}>{count} รายการ</span>}
                   <div style={{ flex: 1, height: 1, background: `linear-gradient(90deg, ${color}55, transparent)` }} />
                 </div>
                 <Row gutter={[16, 16]}>
@@ -329,8 +338,8 @@ const MaterialOnSitePage: React.FC = () => {
                       <Col xs={24} md={8} key={m}>
                         <div style={{ background: '#fff', borderRadius: 12, overflow: 'hidden', boxShadow: '0 2px 12px rgba(15,45,94,0.12)', border: `1px solid ${color}33`, height: '100%' }}>
                           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', padding: '8px 14px', background: color, color: '#fff' }}>
-                            <span style={{ fontWeight: 700, fontFamily: 'Sarabun', fontSize: 15 }}>{MONTH_FULL[m]}</span>
-                            <span style={{ fontSize: 11, opacity: 0.85 }}>{MONTHS[m]} {year}</span>
+                            <span style={{ fontWeight: 700, fontFamily: 'Sarabun', fontSize: 18 }}>{MONTH_FULL[m]}</span>
+                            <span style={{ fontSize: 13, opacity: 0.85 }}>{MONTHS[m]} {year}</span>
                           </div>
                           <div style={{ padding: '10px 12px 12px' }}>
                           <MonthGrid year={year} month={m} byDay={byDay} onPick={setDayModal} />

@@ -105,6 +105,7 @@ export const workOrderService = {
       pr_no: raw.pr_no,
       project_code: raw.project_code ?? null,
       job_code: raw.job_code ?? null,
+      files: Array.isArray(raw.attachments?.pr) ? raw.attachments.pr : [],
       lines: (Array.isArray(raw.lines) ? raw.lines : []).map((l: any) => ({
         cost_code: l.cost_code ?? null,
         mat_name: l.mat_name ?? null,

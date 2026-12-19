@@ -12,6 +12,8 @@ interface SavedFile {
   file_name: string
   file_path: string
   file_size?: number | null
+  from_pr?: boolean // a file of the linked PR: shown, never deleted from here
+  pr_no?: string
 }
 
 // A file picked before the work order exists: kept here until uploadPending(woId) sends it.
@@ -40,6 +42,8 @@ interface Props {
   readOnly?: boolean
   /** Read-only mode: render nothing at all while the work order has no files. */
   hideWhenEmpty?: boolean
+  /** Files of a PR picked but not saved yet; replaces the saved PR files the server returns. undefined = show those. */
+  prFiles?: { id: number; file_name: string; file_path: string; file_size?: number | null }[]
   /** Optional heading shown above the file table (only rendered together with the table). */
   title?: string
 }
@@ -48,7 +52,7 @@ interface Props {
 // Same drop zone + file table as the "แนบไฟล์ PDF/JPEG" tab of the contractor work log. With a saved work order a
 // dropped file is uploaded right away; before the first save it waits in a local queue (tagged "รอบันทึก") and the
 // create page uploads it as soon as the work order gets its id.
-const WOAttachmentPanel = forwardRef<WOAttachmentHandle, Props>(({ woId, readOnly = false, hideWhenEmpty = false, title }, ref) => {
+const WOAttachmentPanel = forwardRef<WOAttachmentHandle, Props>(({ woId, readOnly = false, hideWhenEmpty = false, title, prFiles }, ref) => {
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken) ?? ''
   const headers = { Authorization: `Bearer ${accessToken}` }
   const [files, setFiles] = useState<SavedFile[]>([])
@@ -119,10 +123,14 @@ const WOAttachmentPanel = forwardRef<WOAttachmentHandle, Props>(({ woId, readOnl
     }
   }
 
-  if (readOnly && hideWhenEmpty && (!loaded || files.length === 0)) return null
+  const shown: SavedFile[] = prFiles
+    ? [...prFiles.map((f) => ({ ...f, from_pr: true })), ...files.filter((f) => !f.from_pr)]
+    : files
+
+  if (readOnly && hideWhenEmpty && (!loaded || shown.length === 0)) return null
 
   const rows: Row[] = [
-    ...files.map((f): Row => ({ key: `s-${f.id}`, file_name: f.file_name, file_size: f.file_size, saved: f })),
+    ...shown.map((f): Row => ({ key: `${f.from_pr ? 'pr' : 's'}-${f.id}`, file_name: f.file_name, file_size: f.file_size, saved: f })),
     ...queued.map((q): Row => ({ key: `q-${q.uid}`, file_name: q.file.name, file_size: q.file.size, queued: q })),
   ]
 
@@ -156,13 +164,14 @@ const WOAttachmentPanel = forwardRef<WOAttachmentHandle, Props>(({ woId, readOnl
           {
             title: 'ชื่อไฟล์', dataIndex: 'file_name',
             render: (v: string, r) => r.saved
-              ? <a href={resolveFileUrl(r.saved.file_path)} target="_blank" rel="noopener noreferrer">{v}</a>
+              ? <span><a href={resolveFileUrl(r.saved.file_path)} target="_blank" rel="noopener noreferrer">{v}</a>
+                  {r.saved.from_pr && <Tag color="blue" style={{ marginLeft: 6 }}>จาก PR{r.saved.pr_no ? ` ${r.saved.pr_no}` : ''}</Tag>}</span>
               : <span>{v} <Tag color="orange" style={{ marginLeft: 6 }}>รอบันทึก</Tag></span>,
           },
           { title: 'ขนาด', dataIndex: 'file_size', width: 110, align: 'right', render: (v?: number | null) => fmtSize(v) },
           ...(readOnly ? [] : [{
             title: '', key: 'del', width: 56, align: 'center' as const,
-            render: (_: unknown, r: Row) => r.queued ? (
+            render: (_: unknown, r: Row) => r.saved?.from_pr ? null : r.queued ? (
               <Button type="text" danger size="small" icon={<DeleteOutlined />}
                 onClick={() => setQueued((prev) => prev.filter((x) => x.uid !== r.queued!.uid))} />
             ) : (
