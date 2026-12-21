@@ -77,6 +77,7 @@ interface InitialLineItem {
   memo_line_id?: number | null
   memo_line_no?: number | null
   memo_line_description?: string | null
+  memo_pd_item_id?: number | null
 }
 
 /* ── responsive styles injected once ─────────────────────────────── */
@@ -425,6 +426,7 @@ const PRCreatePage: React.FC = () => {
             memo_line_id: l.memo_line_id ?? null,
             memo_line_no: l.memo_line_no ?? null,
             memo_line_description: l.memo_line_description ?? null,
+            memo_pd_item_id: l.memo_pd_item_id ?? null,
           }))
         )
         // attachments is { pr: [...], memo: [...] } — pr = files uploaded
@@ -620,6 +622,7 @@ const PRCreatePage: React.FC = () => {
           remarks: item.remarks || undefined,
           // Only Memo-derived lines carry memo_line_id; omitted otherwise.
           ...(item.memo_line_id != null ? { memo_line_id: item.memo_line_id } : {}),
+          ...(item.memo_pd_item_id != null ? { memo_pd_item_id: item.memo_pd_item_id } : {}),
         })),
         attachments: [...existingAttachments, ...uploadedFiles],
       }
@@ -1448,7 +1451,7 @@ const PRCreatePage: React.FC = () => {
             form.setFieldValue('project_code', pd.project_code)
             if (pd.job_code && !isOhOrderType(form.getFieldValue('order_type'))) form.setFieldValue('job_code', pd.job_code)
             // the lines ticked in the panel become PR lines (replaces earlier Memo PD lines)
-            itemsTableRef.current?.addPdLines(pdLines.map((l) => ({ mat_code: l.mat_code, mat_name: l.mat_name, qty: l.qty, unit: l.unit })))
+            itemsTableRef.current?.addPdLines(pdLines.map((l) => ({ id: l.id, mat_code: l.mat_code, mat_name: l.mat_name, qty: l.qty, unit: l.unit })))
           }
           if (selectedMemo) confirmDropMemoLines(apply); else apply()
         }}

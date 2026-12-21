@@ -74,6 +74,8 @@ export interface CreatePRLineRequest {
   deduct_stock: boolean
   // Optional: the memo_line this PR line takes (Memo-derived lines only)
   memo_line_id?: number | null
+  // Optional: the memo_pd_item this PR line took (Memo PD-derived lines only)
+  memo_pd_item_id?: number | null
 }
 
 export interface CreatePRRequest {

@@ -46,6 +46,8 @@ interface PRItem {
   memoLineUnit?: string | null
   // Quantity prefilled from the Memo line — used only to detect a user-edited quantity.
   memoLineQty?: number | null
+  // Memo PD item this PR line took (null for manual lines)
+  memoPdItemId?: number | null
 }
 
 interface InitialPRItem {
@@ -63,11 +65,12 @@ interface InitialPRItem {
   memo_line_id?: number | null
   memo_line_no?: number | null
   memo_line_description?: string | null
+  memo_pd_item_id?: number | null
 }
 
 interface PRItemsTableProps {
   readonly?: boolean
-  onItemsChange?: (items: { mat_code: string; qty_requested: number; qty_to_order: number; cost_subgroup_id: number | null; deductStock: boolean; remarks: string; memo_line_id: number | null }[]) => void
+  onItemsChange?: (items: { mat_code: string; qty_requested: number; qty_to_order: number; cost_subgroup_id: number | null; deductStock: boolean; remarks: string; memo_line_id: number | null; memo_pd_item_id: number | null }[]) => void
   // Edit mode: seed the table from an existing PR's lines. Only applied once
   // per array identity — the parent should set this from its own fetch effect
   // exactly once, not recompute it on every render.
@@ -124,7 +127,7 @@ export interface PRItemsTableHandle {
   // Remove Memo-derived lines by memo_line id (confirms first if a material was already chosen).
   removeMemoLinesByIds: (ids: number[]) => void
   // Memo PD ("Production") lines: plain PR lines with the material already set; replaces earlier Memo PD lines.
-  addPdLines: (lines: { mat_code: string; mat_name: string; qty: number; unit: string }[]) => void
+  addPdLines: (lines: { id?: number; mat_code: string; mat_name: string; qty: number; unit: string }[]) => void
 }
 
 const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
@@ -185,6 +188,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
           costSubgroupId: null,
           costCodeLabel: null,
           deductStock: true,
+          memoPdItemId: l.id ?? null,
         }))
         const kept = prev.filter((i) => !i.key.startsWith('pd-'))
         return [...kept, ...added].map((i, idx) => ({ ...i, no: idx + 1 }))
@@ -233,6 +237,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
         memoLineId: it.memo_line_id ?? null,
         memoLineNo: it.memo_line_no ?? null,
         memoLineDescription: it.memo_line_description ?? null,
+        memoPdItemId: it.memo_pd_item_id ?? null,
       }))
     )
   }, [initialItems])
@@ -252,6 +257,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
       deductStock: i.deductStock,
       remarks: i.remark,
       memo_line_id: i.memoLineId ?? null,
+      memo_pd_item_id: i.memoPdItemId ?? null,
     })))
   }, [items])
   const [pickerOpen, setPickerOpen] = useState(false)
