@@ -29,7 +29,7 @@ import {
   scrollToFirstMissingCostCode,
 } from '@/utils/validateCostCode'
 import { resolveFileUrl } from '@/utils/fileUrl'
-import { poLinkedTooltip } from '@/constants/prEdit'
+import { poLinkedTooltip, woLinkedTooltip } from '@/constants/prEdit'
 import { LinkedPoList, mapLinkedPos, linkedPoNoText, type LinkedPo } from '@/components/pr/LinkedPoLinks'
 
 const MENU_CODE = 'MENU_PR_CREATE'
@@ -384,7 +384,9 @@ const PRCreatePage: React.FC = () => {
             ? 'ใบขอซื้อที่ยกเลิกแล้วไม่สามารถแก้ไขได้'
             : (raw.has_active_po_link ?? raw.pr?.has_active_po_link) || pos.length > 0
               ? poLinkedTooltip(linkedPoNoText(pos))
-              : null,
+              : Array.isArray(raw.linked_wos ?? raw.pr?.linked_wos) && (raw.linked_wos ?? raw.pr?.linked_wos).length > 0
+                ? woLinkedTooltip((raw.linked_wos ?? raw.pr?.linked_wos).join(', '))
+                : null,
         )
         {
           const rid = raw.requester_id ?? raw.requested_by

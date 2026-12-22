@@ -2,7 +2,7 @@ import { BLOCK_CARD_STYLE, BLOCK_HEAD_STYLE } from '@/constants/blockStyle'
 import React, { useState, useEffect, useCallback, useRef } from 'react'
 import {
   Table, Button, Modal, Form, Input, Select, Space, Tag,
-  Row, Col, Typography, Statistic, Divider, Upload, message, Grid, Spin, Empty, Pagination,
+  Row, Col, Typography, Statistic, Divider, Upload, message, Grid, Spin, Empty, Pagination, Segmented, Alert,
 } from 'antd'
 import type { UploadProps } from 'antd'
 import {
@@ -16,6 +16,7 @@ import axios from 'axios'
 import { useNavigate } from 'react-router-dom'
 import PageHeader from '@/components/common/PageHeader'
 import { useAppSelector } from '@/store'
+import { appPath } from '@/config/env'
 import type { Material } from '@/types'
 import { usePermissionContext } from '@/contexts/PermissionContext'
 
@@ -631,7 +632,29 @@ const downloadTemplate = () => {
   XLSX.writeFile(wb, 'material_template.xlsx')
 }
 
-interface ParsedRow { row: number; groupCode: string; groupId: string; valid: boolean; error?: string; data: Omit<MaterialRecord, 'key' | 'id' | 'isActive'> }
+// A material that already exists, as returned by POST /master/materials/check-codes.
+interface ExistingMat { mat_code: string; mat_name: string | null; spec_description: string | null; brand_name: string | null; unit_name: string | null }
+// An existing material that differs from an uploaded row in exactly ONE of sub group / name / spec / brand / unit.
+type SimilarDiff = 'subgroup' | 'name' | 'spec' | 'brand' | 'unit'
+interface SimilarMat {
+  for_code: string; mat_code: string; diff: SimilarDiff
+  subgroup_code: string; mat_name_code: string; spec_code: string; brand_code: string; unit_code: string
+  mat_name: string | null; spec_description: string | null; brand_name: string | null; unit_name: string | null
+}
+const DIFF_LABEL: Record<SimilarDiff, string> = { subgroup: 'กลุ่มย่อย', name: 'ชื่อวัสดุ', spec: 'สเปค', brand: 'ยี่ห้อ', unit: 'หน่วย' }
+type ImportKind = 'new' | 'exists' | 'similar' | 'dupfile' | 'error'
+
+// Colour of each status's filter tab in the import preview (same tones as the Status tags in the table).
+const IMPORT_KIND_COLOR: Record<ImportKind, string> = {
+  new: '#16a34a',
+  exists: '#d97706',
+  similar: '#ea580c',
+  dupfile: '#6b7280',
+  error: '#dc2626',
+}
+const importTabLabel = (kind: ImportKind, text: string) => <span style={{ color: IMPORT_KIND_COLOR[kind], fontWeight: 600 }}>{text}</span>
+
+interface ParsedRow { matCode: string; row: number; groupCode: string; groupId: string; valid: boolean; error?: string; data: Omit<MaterialRecord, 'key' | 'id' | 'isActive'> }
 
 const isBlank = (v: string) => v.trim() === ''
 
@@ -655,6 +678,8 @@ const parseRows = (rows: Record<string, string>[], groups: GroupRaw[]): ParsedRo
     const unitName        = get('unitName')
 
     const grp = groups.find((g) => g.group_code === groupCode)
+    // Same composition the backend uses in BulkCreateMaterial (plain concatenation, no separators).
+    const matCode = [groupCode, subGroupCode, materialCode, specCode, brandCode, unitCode].join('')
 
     const data = {
       groupId: grp?.id ?? '',
@@ -667,15 +692,15 @@ const parseRows = (rows: Record<string, string>[], groups: GroupRaw[]): ParsedRo
 
     const missing = REQUIRED_FIELDS.filter((f) => isBlank(get(f)))
     if (missing.length > 0)
-      return { row: i + 2, groupCode, groupId: grp?.id ?? '', valid: false, error: `ข้อมูลไม่ครบในฟิลด์: ${missing.join(', ')}`, data }
+      return { matCode, row: i + 2, groupCode, groupId: grp?.id ?? '', valid: false, error: `ข้อมูลไม่ครบในฟิลด์: ${missing.join(', ')}`, data }
 
     if (!grp)
-      return { row: i + 2, groupCode, groupId: '', valid: false, error: `ไม่พบกลุ่ม "${groupCode}"`, data }
+      return { matCode, row: i + 2, groupCode, groupId: '', valid: false, error: `ไม่พบกลุ่ม "${groupCode}"`, data }
 
     if (brandCode && !BRAND_CODE_RE.test(brandCode))
-      return { row: i + 2, groupCode, groupId: grp.id, valid: false, error: `${BRAND_CODE_MSG} (พบ "${brandCode}")`, data }
+      return { matCode, row: i + 2, groupCode, groupId: grp.id, valid: false, error: `${BRAND_CODE_MSG} (พบ "${brandCode}")`, data }
 
-    return { row: i + 2, groupCode, groupId: grp.id, valid: true, data }
+    return { matCode, row: i + 2, groupCode, groupId: grp.id, valid: true, data }
   })
 
 const MISSING_COLS_ERROR = 'MISSING_COLUMNS'
@@ -971,10 +996,59 @@ const MaterialPage: React.FC = () => {
   const [flashRowKey, setFlashRowKey] = useState<number | null>(null)
   const importRowRefs = useRef<Record<number, HTMLElement | null>>({})
 
+  // Duplicate check of an uploaded file. POST /master/materials/bulk is an UPSERT, so a code that already exists
+  // would be overwritten silently: every valid row is checked against the DB first and the user decides per row
+  // (default: skip). A code repeated inside the file is flagged too; only its first row can be imported.
+  const [existingMap, setExistingMap] = useState<Record<string, ExistingMat>>({})
+  const [similarMap, setSimilarMap] = useState<Record<string, SimilarMat[]>>({})
+  const [overwriteRows, setOverwriteRows] = useState<Set<number>>(new Set())
+  const [createRows, setCreateRows] = useState<Set<number>>(new Set()) // 'similar' rows the user wants created anyway
+  const [importFilter, setImportFilter] = useState<'all' | ImportKind>('all')
+  const [checkState, setCheckState] = useState<'idle' | 'checking' | 'done' | 'failed'>('idle')
+
+  const runCheck = async (rows: ParsedRow[]) => {
+    const seen = new Set<string>()
+    const items = rows.filter((r) => r.valid && !seen.has(r.matCode) && seen.add(r.matCode)).map((r) => ({
+      mat_code: r.matCode, group_code: r.groupCode, subgroup_code: r.data.subGroupCode,
+      mat_name_code: r.data.materialCode, spec_code: r.data.specCode, brand_code: r.data.brandCode, unit_code: r.data.unitCode,
+    }))
+    setCheckState('checking')
+    try {
+      const found: Record<string, ExistingMat> = {}
+      const similar: Record<string, SimilarMat[]> = {}
+      for (let i = 0; i < items.length; i += 2000) {
+        const res = await axios.post(`${BASE_URL}/master/materials/check-codes`, { items: items.slice(i, i + 2000) }, { headers: authHeader })
+        for (const m of (res.data?.data ?? []) as ExistingMat[]) found[m.mat_code] = m
+        for (const m of (res.data?.similar ?? []) as SimilarMat[]) (similar[m.for_code] ??= []).push(m)
+      }
+      setExistingMap(found)
+      setSimilarMap(similar)
+      setCheckState('done')
+    } catch (err: any) {
+      setCheckState('failed')
+      message.error(err?.response?.data?.message || 'ตรวจรหัสวัสดุซ้ำไม่สำเร็จ กรุณาตรวจใหม่')
+    }
+  }
+
+  const { importKinds, firstRowOf } = (() => {
+    const firstRowOf: Record<string, number> = {}
+    const importKinds: ImportKind[] = parsedRows.map((r) => {
+      if (!r.valid) return 'error'
+      if (r.matCode in firstRowOf) return 'dupfile'
+      firstRowOf[r.matCode] = r.row
+      if (existingMap[r.matCode]) return 'exists'
+      return similarMap[r.matCode]?.length ? 'similar' : 'new'
+    })
+    return { importKinds, firstRowOf }
+  })()
+  const kindCount = (k: ImportKind) => importKinds.filter((x) => x === k).length
+  const importSelection = parsedRows.filter((_, i) => importKinds[i] === 'new' || (importKinds[i] === 'exists' && overwriteRows.has(i)) || (importKinds[i] === 'similar' && createRows.has(i)))
+
   // ✅ แก้ไข: รอ render page ก่อนแล้วค่อย scroll
   const jumpToFirstError = () => {
     const firstErrorIndex = parsedRows.findIndex((r) => !r.valid)
     if (firstErrorIndex === -1) return
+    setImportFilter('all')
     const targetPage = Math.floor(firstErrorIndex / IMPORT_PAGE_SIZE) + 1
     setImportPage(targetPage)
     setTimeout(() => {
@@ -1027,7 +1101,7 @@ const MaterialPage: React.FC = () => {
     {
       title: 'Unit', key: 'unit', width: 170,
       render: (_: unknown, r: MaterialRecord) => (
-        <div style={{ fontSize: 13 }}>{formatCodeName(r.unitCode, r.unitName)}</div>
+        <div style={{ fontSize: 13 }}>{r.unitName}</div>
       ),
     },
     {
@@ -1184,6 +1258,12 @@ const MaterialPage: React.FC = () => {
         setUploadFileName(file.name)
         setImportPage(1)
         setFlashRowKey(null)
+        setExistingMap({})
+        setSimilarMap({})
+        setOverwriteRows(new Set())
+        setCreateRows(new Set())
+        setImportFilter('all')
+        void runCheck(rows)
       })
       .catch((err: Error) => {
         if (err.name === MISSING_COLS_ERROR) {
@@ -1199,9 +1279,26 @@ const MaterialPage: React.FC = () => {
     return false
   }
 
-  const handleConfirmImport = async () => {
-    const valid = parsedRows.filter((r) => r.valid)
-    if (valid.length === 0) { message.warning('ไม่มีรายการที่ถูกต้องสำหรับนำเข้า'); return }
+  const handleConfirmImport = () => {
+    if (checkState !== 'done') { message.warning('ยังตรวจรหัสซ้ำไม่เสร็จ'); return }
+    const valid = importSelection
+    if (valid.length === 0) { message.warning('ไม่มีรายการที่เลือกนำเข้า'); return }
+    const overwriteCount = valid.filter((r) => existingMap[r.matCode]).length
+    if (overwriteCount > 0) {
+      Modal.confirm({
+        title: `ทับข้อมูลวัสดุเดิม ${overwriteCount} รายการ?`,
+        content: 'รหัสที่มีอยู่แล้วจะถูกเขียนทับด้วยข้อมูลในไฟล์ (ชื่อกลุ่มย่อย / ชื่อวัสดุ / สเปค / ยี่ห้อที่รหัสเดียวกันจะเปลี่ยนตามไฟล์ด้วย) ย้อนกลับไม่ได้',
+        okText: 'ยืนยันทับ',
+        cancelText: 'ยกเลิก',
+        okButtonProps: { danger: true },
+        onOk: () => sendImport(valid),
+      })
+      return
+    }
+    void sendImport(valid)
+  }
+
+  const sendImport = async (valid: ParsedRow[]) => {
     setImportSubmitting(true)
     try {
       const res = await axios.post(
@@ -1223,7 +1320,8 @@ const MaterialPage: React.FC = () => {
       )
       setParsedRows([])
       setUploadFileName('')
-      message.success(`นำเข้าสำเร็จ ${res.data.count} รายการ`)
+      const skipped = parsedRows.filter((r) => r.valid).length - valid.length
+      message.success(`นำเข้าสำเร็จ ${res.data.count} รายการ${skipped > 0 ? ` (ข้าม ${skipped} รายการ)` : ''}`)
       await fetchMaterials()
     } catch (err: any) {
       const msg = err?.response?.data?.message || 'นำเข้าข้อมูลไม่สำเร็จ'
@@ -1407,7 +1505,7 @@ const MaterialPage: React.FC = () => {
                           <span style={{ color: '#6b7280' }}>Brand</span>
                           <span style={{ wordBreak: 'break-word' }}>{(r.brandCode || r.brandName) ? formatCodeName(r.brandCode, r.brandName) : '-'}</span>
                           <span style={{ color: '#6b7280' }}>Unit</span>
-                          <span>{formatCodeName(r.unitCode, r.unitName)}</span>
+                          <span>{r.unitName}</span>
                         </div>
                       </div>
                     ))}
@@ -1525,7 +1623,7 @@ const MaterialPage: React.FC = () => {
                     <Text strong style={{ fontSize: 13 }}>ตรวจสอบข้อมูล</Text>
                     <Tag color="blue" style={{ fontSize: 11 }}>{uploadFileName}</Tag>
                     <Tag color="success" style={{ fontSize: 11 }}>
-                      <CheckOutlined /> ถูกต้อง {parsedRows.filter((r) => r.valid).length} รายการ
+                      <CheckOutlined /> ใหม่ {kindCount('new')} รายการ
                     </Tag>
                     {parsedRows.some((r) => !r.valid) && (
                       <Tag
@@ -1539,9 +1637,51 @@ const MaterialPage: React.FC = () => {
                   </Space>
                 </div>
 
+                {checkState === 'checking' && <Alert type="info" showIcon style={{ marginBottom: 10 }} message="กำลังตรวจรหัสวัสดุซ้ำกับที่มีอยู่..." />}
+                {checkState === 'failed' && (
+                  <Alert type="warning" showIcon style={{ marginBottom: 10 }} message="ตรวจรหัสซ้ำไม่สำเร็จ จึงยังนำเข้าไม่ได้"
+                    action={<Button size="small" onClick={() => void runCheck(parsedRows)}>ตรวจใหม่</Button>} />
+                )}
+                {(kindCount('exists') > 0 || kindCount('similar') > 0 || kindCount('dupfile') > 0) && checkState === 'done' && (
+                  <Alert type="warning" showIcon style={{ marginBottom: 10 }}
+                    message={[
+                      kindCount('exists') > 0 ? `${kindCount('exists')} รายการมีรหัสอยู่แล้ว` : '',
+                      kindCount('similar') > 0 ? `${kindCount('similar')} รายการคล้ายของเดิม (ต่างกันแค่จุดเดียว)` : '',
+                      kindCount('dupfile') > 0 ? `${kindCount('dupfile')} รายการซ้ำกันในไฟล์` : '',
+                    ].filter(Boolean).join(' · ')}
+                    description={'ค่าเริ่มต้นคือข้าม — เลือก "ทับของเดิม" เฉพาะแถวที่ต้องการแก้ข้อมูล และเลือก "สร้างใหม่" เฉพาะแถวที่เป็นวัสดุใหม่จริง (เช่น สเปคหรือหน่วยใหม่) (รายการซ้ำในไฟล์จะนำเข้าเฉพาะแถวแรก)'} />
+                )}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                  <Segmented
+                    size="small"
+                    value={importFilter}
+                    onChange={(v) => { setImportFilter(v as 'all' | ImportKind); setImportPage(1) }}
+                    options={[
+                      { label: `ทั้งหมด ${parsedRows.length}`, value: 'all' },
+                      { label: importTabLabel('new', `ใหม่ ${kindCount('new')}`), value: 'new' },
+                      { label: importTabLabel('exists', `มีอยู่แล้ว ${kindCount('exists')}`), value: 'exists' },
+                      { label: importTabLabel('similar', `คล้ายกัน ${kindCount('similar')}`), value: 'similar' },
+                      { label: importTabLabel('dupfile', `ซ้ำในไฟล์ ${kindCount('dupfile')}`), value: 'dupfile' },
+                      { label: importTabLabel('error', `ผิดพลาด ${kindCount('error')}`), value: 'error' },
+                    ]}
+                  />
+                  {kindCount('similar') > 0 && (
+                    <Space size={6}>
+                      <Button size="small" onClick={() => setCreateRows(new Set())}>ข้ามที่คล้ายกันทั้งหมด</Button>
+                      <Button size="small" onClick={() => setCreateRows(new Set(importKinds.flatMap((k, i) => (k === 'similar' ? [i] : []))))}>สร้างใหม่ที่คล้ายกันทั้งหมด</Button>
+                    </Space>
+                  )}
+                  {kindCount('exists') > 0 && (
+                    <Space size={6}>
+                      <Button size="small" onClick={() => setOverwriteRows(new Set())}>ข้ามที่มีอยู่แล้วทั้งหมด</Button>
+                      <Button size="small" danger onClick={() => setOverwriteRows(new Set(importKinds.flatMap((k, i) => (k === 'exists' ? [i] : []))))}>ทับของเดิมทั้งหมด</Button>
+                    </Space>
+                  )}
+                </div>
+
                 <Table
                   size="small"
-                  dataSource={parsedRows.map((r, i) => ({ ...r, key: i }))}
+                  dataSource={parsedRows.map((r, i) => ({ ...r, key: i })).filter((r) => importFilter === 'all' || importKinds[r.key] === importFilter)}
                   pagination={parsedRows.length > IMPORT_PAGE_SIZE ? {
                     pageSize: IMPORT_PAGE_SIZE,
                     showSizeChanger: false,
@@ -1551,6 +1691,7 @@ const MaterialPage: React.FC = () => {
                   scroll={{ x: 800 }}
                   onRow={(r: ParsedRow & { key: number }) => ({
                     ref: (el: HTMLElement | null) => { importRowRefs.current[r.key] = el },
+                    style: importKinds[r.key] === 'exists' || importKinds[r.key] === 'similar' || importKinds[r.key] === 'dupfile' ? { background: '#fffbeb' } : undefined,
                   } as React.HTMLAttributes<HTMLElement>)}
                   rowClassName={(r: ParsedRow & { key: number }) =>
                     r.key === flashRowKey ? 'import-row-flash' : (r.valid ? '' : 'import-row-error')
@@ -1606,25 +1747,86 @@ const MaterialPage: React.FC = () => {
                       ),
                     },
                     {
-                      title: 'Status', key: 'status', width: 220,
-                      render: (_: unknown, r: ParsedRow) => r.valid
-                        ? <Tag color="success" style={{ fontSize: 11 }}><CheckOutlined /> ถูกต้อง</Tag>
-                        : <Tag color="error" icon={<WarningOutlined />} style={{ fontSize: 11, whiteSpace: 'normal', height: 'auto', lineHeight: '1.4' }}>{r.error}</Tag>,
+                      title: 'Status', key: 'status', width: 260,
+                      render: (_: unknown, r: ParsedRow & { key: number }) => {
+                        const kind = importKinds[r.key]
+                        if (kind === 'error') {
+                          return <Tag color="error" icon={<WarningOutlined />} style={{ fontSize: 11, whiteSpace: 'normal', height: 'auto', lineHeight: '1.4' }}>{r.error}</Tag>
+                        }
+                        if (kind === 'dupfile') {
+                          return (
+                            <div>
+                              <Tag color="orange" icon={<WarningOutlined />} style={{ fontSize: 11 }}>ซ้ำในไฟล์ — ข้าม</Tag>
+                              <div style={{ fontSize: 11, color: '#6b7280' }}>ซ้ำกับแถว {firstRowOf[r.matCode]}</div>
+                            </div>
+                          )
+                        }
+                        if (kind === 'similar') {
+                          const sims = similarMap[r.matCode] ?? []
+                          const diffs = Array.from(new Set(sims.map((m) => DIFF_LABEL[m.diff])))
+                          return (
+                            <div>
+                              <Tag color="gold" icon={<WarningOutlined />} style={{ fontSize: 11, marginBottom: 4 }}>คล้ายกัน — ต่างที่{diffs.join(' / ')}</Tag>
+                              <div style={{ fontSize: 11, marginBottom: 4 }}>
+                                {sims.slice(0, 3).map((m, i) => (
+                                  <span key={m.mat_code}>
+                                    {i > 0 && ', '}
+                                    <a href={appPath(`/master/materials/${encodeURIComponent(m.mat_code)}/edit`)} target="_blank" rel="noopener noreferrer">{m.mat_code}</a>
+                                  </span>
+                                ))}
+                                {sims.length > 3 && ` และอีก ${sims.length - 3}`}
+                              </div>
+                              <Segmented
+                                size="small"
+                                value={createRows.has(r.key) ? 'create' : 'skip'}
+                                options={[{ label: 'ข้าม', value: 'skip' }, { label: 'สร้างใหม่', value: 'create' }]}
+                                onChange={(v) => setCreateRows((prev) => {
+                                  const next = new Set(prev)
+                                  if (v === 'create') next.add(r.key); else next.delete(r.key)
+                                  return next
+                                })}
+                              />
+                            </div>
+                          )
+                        }
+                        if (kind === 'exists') {
+                          const old = existingMap[r.matCode]
+                          return (
+                            <div>
+                              <Tag color="warning" icon={<WarningOutlined />} style={{ fontSize: 11 }}>มีอยู่แล้ว</Tag>
+                              <div style={{ fontSize: 11, color: '#6b7280', margin: '2px 0 4px' }}>
+                                เดิม: {[old?.mat_name, old?.spec_description, old?.brand_name].filter((x) => x && x !== '-').join(' · ') || '-'}
+                              </div>
+                              <Segmented
+                                size="small"
+                                value={overwriteRows.has(r.key) ? 'overwrite' : 'skip'}
+                                options={[{ label: 'ข้าม', value: 'skip' }, { label: 'ทับของเดิม', value: 'overwrite' }]}
+                                onChange={(v) => setOverwriteRows((prev) => {
+                                  const next = new Set(prev)
+                                  if (v === 'overwrite') next.add(r.key); else next.delete(r.key)
+                                  return next
+                                })}
+                              />
+                            </div>
+                          )
+                        }
+                        return <Tag color="success" style={{ fontSize: 11 }}><CheckOutlined /> ใหม่</Tag>
+                      },
                     },
                   ]}
                 />
 
                 <Row justify="end" style={{ marginTop: 12 }}>
                   <Space>
-                    <Button onClick={() => { setParsedRows([]); setUploadFileName(''); setImportPage(1); setFlashRowKey(null) }}>ล้างข้อมูล</Button>
+                    <Button onClick={() => { setParsedRows([]); setUploadFileName(''); setImportPage(1); setFlashRowKey(null); setExistingMap({}); setSimilarMap({}); setOverwriteRows(new Set()); setCreateRows(new Set()); setImportFilter('all'); setCheckState('idle') }}>ล้างข้อมูล</Button>
                     <Button
                       type="primary" icon={<CheckOutlined />}
                       loading={importSubmitting}
-                      disabled={parsedRows.filter((r) => r.valid).length === 0}
+                      disabled={importSelection.length === 0 || checkState !== 'done'}
                       onClick={handleConfirmImport}
                       style={{ background: 'linear-gradient(135deg,#1d4ed8,#3b82f6)', border: 'none' }}
                     >
-                      ยืนยันนำเข้า ({parsedRows.filter((r) => r.valid).length} รายการ)
+                      ยืนยันนำเข้า ({importSelection.length} รายการ)
                     </Button>
                   </Space>
                 </Row>

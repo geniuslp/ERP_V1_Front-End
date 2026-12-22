@@ -8,7 +8,7 @@ import {
   CalendarOutlined, QrcodeOutlined, CheckOutlined, UserOutlined,
   InboxOutlined, RetweetOutlined, FundOutlined, FileProtectOutlined,
   DollarOutlined, CalculatorOutlined, RollbackOutlined, ContainerOutlined,
-  PlayCircleOutlined, UploadOutlined, VideoCameraOutlined, BugOutlined,
+  PlayCircleOutlined, UploadOutlined, VideoCameraOutlined, BugOutlined, BellOutlined,
 } from '@ant-design/icons'
 import { Link, useLocation } from 'react-router-dom'
 import { usePermissionContext } from '@/contexts/PermissionContext'
@@ -120,6 +120,7 @@ const subIconMap: Record<string, React.ReactNode> = {
   MENU_HOWTO_UPLOAD: <UploadOutlined />,
   MENU_ERP_ISSUE: <BugOutlined />,
   MENU_ERP_ISSUE_ADMIN: <BugOutlined />,
+  MENU_ADMIN_PUSH_DEVICES: <BellOutlined />,
   MENU_IC_PO_RECEIVE: <InboxOutlined />,
   MENU_IC_PO_RETURN: <RollbackOutlined />,
   // คลัง (Stock) — child of MENU_IC in the DB (menu_path /master/stock). Its menu_code is not

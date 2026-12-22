@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { useProjectOptions } from '@/hooks/useProjectOptions'
 import { Card, Table, Tag, message, Tooltip, Space, Button, Popconfirm, Select, Input } from 'antd'
 import { EyeOutlined, EditOutlined, DeleteOutlined, WarningOutlined } from '@ant-design/icons'
-import { poLinkedTooltip } from '@/constants/prEdit'
+import { poLinkedTooltip, woLinkedTooltip } from '@/constants/prEdit'
 import { mapLinkedPos, linkedPoNoText, type LinkedPo } from '@/components/pr/LinkedPoLinks'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -141,6 +141,8 @@ interface PRItem {
   hasActivePoLink: boolean
   // GET /pr's linked_pos; [] when the API omits it (older backend).
   linkedPos?: LinkedPo[]
+  // GET /pr's linked_wos: numbers of the live work orders that took this PR (editing is blocked while any exists).
+  linkedWos?: string[]
   orderType: string | null
 }
 
@@ -232,6 +234,7 @@ const PRHistoryPage: React.FC = () => {
         hasRemaining: r.has_remaining ?? undefined,
         hasActivePoLink: r.has_active_po_link ?? false,
         linkedPos: mapLinkedPos(r.linked_pos),
+        linkedWos: Array.isArray(r.linked_wos) ? r.linked_wos.map(String) : [],
         orderType:    r.order_type     ?? null,
       })))
       setTotal(Array.isArray(d) ? raw.length : (d?.total ?? raw.length))
@@ -407,22 +410,22 @@ const PRHistoryPage: React.FC = () => {
           </Tooltip>
           {/* CANCELLED PRs are never editable (backend 409s), so no button. */}
           {record.status !== 'CANCELLED' && (
-            <Tooltip title={record.hasActivePoLink ? poLinkedTooltip(linkedPoNoText(record.linkedPos ?? [])) : 'แก้ไข'}>
+            <Tooltip title={record.hasActivePoLink ? poLinkedTooltip(linkedPoNoText(record.linkedPos ?? [])) : (record.linkedWos?.length ?? 0) > 0 ? woLinkedTooltip(record.linkedWos!.join(', ')) : 'แก้ไข'}>
               {/* span wrapper: antd Tooltip doesn't fire on a disabled button */}
               <span style={{ display: 'inline-block' }}>
                 <PermissionButton
                   menuCode={MENU_CODE}
                   action="edit"
                   size="small"
-                  disabled={record.hasActivePoLink}
-                  icon={record.hasActivePoLink ? <WarningOutlined style={{ color: '#d97706' }} /> : <EditOutlined />}
-                  style={record.hasActivePoLink ? { borderColor: '#d97706' } : undefined}
+                  disabled={record.hasActivePoLink || (record.linkedWos?.length ?? 0) > 0}
+                  icon={record.hasActivePoLink || (record.linkedWos?.length ?? 0) > 0 ? <WarningOutlined style={{ color: '#d97706' }} /> : <EditOutlined />}
+                  style={record.hasActivePoLink || (record.linkedWos?.length ?? 0) > 0 ? { borderColor: '#d97706' } : undefined}
                   onClick={() => navigate(`/pr/${record.id}/edit`)}
                 />
               </span>
             </Tooltip>
           )}
-          {record.status === 'DRAFT' && !record.hasActivePoLink && (
+          {record.status === 'DRAFT' && !record.hasActivePoLink && !(record.linkedWos?.length ?? 0) && (
             <Popconfirm
               title="ต้องการลบเอกสารนี้ใช่หรือไม่"
               okText="ลบ"

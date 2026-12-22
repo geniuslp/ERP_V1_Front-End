@@ -111,6 +111,7 @@ const HowToUploadPage = lazy(() => import('@/pages/howto/HowToUploadPage'))
 const ERPIssueListPage = lazy(() => import('@/pages/howto/ERPIssueListPage'))
 const ERPIssueCreatePage = lazy(() => import('@/pages/howto/ERPIssueCreatePage'))
 const ERPIssueDetailPage = lazy(() => import('@/pages/howto/ERPIssueDetailPage'))
+const PushDevicesPage = lazy(() => import('@/pages/admin/PushDevicesPage'))
 const ICProjectListPage = lazy(() => import('@/pages/ic/ICProjectListPage'))
 const ICPoReceivePage = lazy(() => import('@/pages/ic/ICPoReceivePage'))
 const ICPoReturnPage = lazy(() => import('@/pages/ic/ICPoReturnPage'))
@@ -392,6 +393,9 @@ const AppRoutes: React.FC = () => (
               } />
               <Route path="/howto/issues/:id" element={<ERPIssueDetailPage />} />
               {/* Administration › จัดการใบแจ้งปัญหา ERP: read = every ticket; status / reply / files need update (checked by the API). */}
+              <Route path="/admin/push-devices" element={
+                <RequirePermission menuCode="MENU_ADMIN_PUSH_DEVICES" action="read"><PushDevicesPage /></RequirePermission>
+              } />
               <Route path="/admin/erp-issues" element={
                 <RequirePermission menuCode="MENU_ERP_ISSUE_ADMIN" action="read"><ERPIssueListPage admin /></RequirePermission>
               } />

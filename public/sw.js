@@ -14,6 +14,10 @@ self.addEventListener('push', (event) => {
   const title = data.title || 'ERP'
   event.waitUntil(
     (async () => {
+      // Test message from the admin page: tell the server this device received it.
+      if (data.ack_url) {
+        fetch(data.ack_url, { method: 'POST', mode: 'no-cors' }).catch(() => undefined)
+      }
       // Number on the app icon (like LINE). Set even when the banner is skipped below.
       if (typeof data.badge === 'number' && self.navigator.setAppBadge) {
         try {
@@ -25,7 +29,7 @@ self.addEventListener('push', (event) => {
       // This device is looking at the app right now: the in-page toast already shows it, so skip the banner.
       // (Other devices of the same user still get theirs.) Any doubt -> show it.
       try {
-        const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+        const wins = data.force ? [] : await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
         if (wins.some((c) => c.url.startsWith(self.registration.scope) && c.visibilityState === 'visible')) return
       } catch (e) {
         /* show the banner */
