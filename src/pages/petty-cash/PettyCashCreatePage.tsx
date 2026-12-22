@@ -23,6 +23,7 @@ import PettyCashLineModal from '@/components/pettyCash/PettyCashLineModal'
 import PettyCashLineSummaryTable, { type LineModalMode } from '@/components/pettyCash/PettyCashLineSummaryTable'
 import { ORDER_TYPE_OPTIONS, getOrderTypeLabel } from '@/constants/orderTypes'
 import type { CreatePettyCashRequest, PettyCashLineForm, PettyCashLineOptions, PettyCashAttachment } from '@/types/pettyCash'
+import { formatPoNoWithRevision } from '@/utils/poNo'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8080/api/v1'
 const MENU_CODE = 'MENU_PETTY_CASH_CREATE'
@@ -117,6 +118,7 @@ const PettyCashCreatePage: React.FC = () => {
   const [isDocOwner, setIsDocOwner] = useState(true)
 
   const [pcNo, setPcNo] = useState('')
+  const [revisionRound, setRevisionRound] = useState(0)
   const [pcDate, setPcDate] = useState<string>(dayjs().format('YYYY-MM-DD'))
   const [requestedByName, setRequestedByName] = useState('')
   // approver_id is not picked on the page itself (the picker modal chooses it at submit), but PUT
@@ -181,6 +183,7 @@ const PettyCashCreatePage: React.FC = () => {
       }
       setDocStatus(pc.status)
       setPcNo(pc.pc_no ?? '')
+      setRevisionRound(pc.revision_round ?? 0)
       setPcDate(pc.pc_date ? String(pc.pc_date).slice(0, 10) : dayjs().format('YYYY-MM-DD'))
       setRequestedByName(pc.requested_by_name ?? '')
       setApproverId(pc.approver_id ?? null)
@@ -625,7 +628,7 @@ const PettyCashCreatePage: React.FC = () => {
     setPrintPayload({
       data: {
         status: statusOverride ?? (docIdEff ? docStatus : 'DRAFT'),
-        pcNo: PETTY_CASH_MOCK_SAVE ? MOCK_PC_NO : pcNo,
+        pcNo: PETTY_CASH_MOCK_SAVE ? MOCK_PC_NO : formatPoNoWithRevision(pcNo, revisionRound),
         pcDate: dmy(pcDate),
         project: projectLabel(v.project_code, v.project_name),
         deptCode: v.dept_code ?? '',
@@ -940,7 +943,7 @@ const PettyCashCreatePage: React.FC = () => {
     <div style={{ display: 'flex', minHeight: isNarrow ? undefined : 'calc(100vh - 112px)' }}>
       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
         <PageHeader
-          title={pcNo ? `ใบเบิกเงินสดย่อย ${pcNo}` : isEdit ? 'แก้ไขใบเบิกเงินสดย่อย' : 'สร้างใบเบิกเงินสดย่อย'}
+          title={pcNo ? `ใบเบิกเงินสดย่อย ${formatPoNoWithRevision(pcNo, revisionRound)}` : isEdit ? 'แก้ไขใบเบิกเงินสดย่อย' : 'สร้างใบเบิกเงินสดย่อย'}
           subtitle="เบิกเงินสดย่อยเพื่อซื้อ/เบิกจ่ายวัสดุสำหรับโครงการ — ไม่มีการตัด stock"
           breadcrumbs={[{ title: 'หน้าหลัก' }, { title: 'เบิกเงินสดย่อย' }, { title: isEdit ? 'แก้ไข' : 'สร้าง' }]}
           extra={<Button icon={<PrinterOutlined />} onClick={() => handlePrint()}>พิมพ์</Button>}
@@ -1000,7 +1003,7 @@ const PettyCashCreatePage: React.FC = () => {
         <div>
           เอกสารเลขที่{' '}
           {PETTY_CASH_MOCK_SAVE || pcNo ? (
-            <span style={{ fontSize: 18, fontWeight: 700, color: '#1e3a8a' }}>{PETTY_CASH_MOCK_SAVE ? MOCK_PC_NO : pcNo}</span>
+            <span style={{ fontSize: 18, fontWeight: 700, color: '#1e3a8a' }}>{PETTY_CASH_MOCK_SAVE ? MOCK_PC_NO : formatPoNoWithRevision(pcNo, revisionRound)}</span>
           ) : (
             <span style={{ color: '#94a3b8' }}>ระบบจะออกเลขเอกสารเมื่อบันทึก</span>
           )}

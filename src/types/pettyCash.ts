@@ -74,6 +74,7 @@ export interface PettyCashAttachment {
 export interface PettyCashRequisition {
   id: number
   pc_no: string
+  revision_round?: number // "#R": times reopened after approval
   pc_date: string
   requested_by: number
   purpose?: string | null

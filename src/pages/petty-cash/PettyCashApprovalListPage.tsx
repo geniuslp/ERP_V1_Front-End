@@ -10,6 +10,7 @@ import StatusBadge from '@/components/common/StatusBadge'
 import { pettyCashService } from '@/services/pettyCashService'
 import type { PettyCashRequisition } from '@/types/pettyCash'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
+import { formatPoNoWithRevision } from '@/utils/poNo'
 
 const statusOptions = [
   { value: 'PENDING_APPROVAL', label: 'รออนุมัติ' },
@@ -55,7 +56,7 @@ const PettyCashApprovalListPage: React.FC = () => {
   })
 
   const columns: ColumnsType<PettyCashRequisition> = [
-    { title: 'เลขที่', dataIndex: 'pc_no', key: 'pc_no', width: 160 },
+    { title: 'เลขที่', dataIndex: 'pc_no', key: 'pc_no', width: 160, render: (v: string, r) => formatPoNoWithRevision(v, r.revision_round) },
     { title: 'วันที่', dataIndex: 'pc_date', key: 'pc_date', width: 110, render: (v: string) => v?.slice(0, 10) ?? '-' },
     {
       title: 'โครงการ',

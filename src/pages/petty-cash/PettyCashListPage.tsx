@@ -14,6 +14,7 @@ import type { PettyCashRequisition } from '@/types/pettyCash'
 import axios from 'axios'
 import { formatMoney } from '@/utils/formatMoney'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
+import { formatPoNoWithRevision } from '@/utils/poNo'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8080/api/v1'
 const CREATE_MENU_CODE = 'MENU_PETTY_CASH_CREATE'
@@ -101,9 +102,9 @@ const PettyCashListPage: React.FC = () => {
       title: 'เลขที่ใบเบิก',
       dataIndex: 'pc_no',
       key: 'pc_no',
-      width: 150,
+      width: 210,
       render: (v: string, r) => (
-        <a style={{ color: '#2563eb', fontWeight: 600 }} onClick={() => navigate(`/petty-cash/${r.id}`)}>{v}</a>
+        <a style={{ color: '#2563eb', fontWeight: 600, whiteSpace: 'nowrap' }} onClick={() => navigate(`/petty-cash/${r.id}`)}>{formatPoNoWithRevision(v, r.revision_round)}</a>
       ),
     },
     {
@@ -166,19 +167,21 @@ const PettyCashListPage: React.FC = () => {
       render: (_: unknown, r) => {
         const isOwner = user && String(r.requested_by) === String(user.id)
         const canEdit = isOwner && (r.status === 'DRAFT' || r.status === 'PENDING_APPROVAL' || r.status === 'REJECTED')
+        // an approved document is edited through "reopen" (asks for a reason), which lives on the detail page
+        const canReopen = isOwner && r.status === 'APPROVED'
         return (
           <Space size={4}>
             <Button type="link" icon={<EyeOutlined />} size="small" onClick={() => navigate(`/petty-cash/${r.id}`)}>
               ดู
             </Button>
-            {canEdit && (
+            {(canEdit || canReopen) && (
               <PermissionButton
                 menuCode={CREATE_MENU_CODE}
                 action="edit"
                 type="link"
                 icon={<EditOutlined />}
                 size="small"
-                onClick={() => navigate(`/petty-cash/${r.id}/edit`)}
+                onClick={() => navigate(canReopen ? `/petty-cash/${r.id}?reopen=1` : `/petty-cash/${r.id}/edit`)}
               >
                 แก้ไข
               </PermissionButton>

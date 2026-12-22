@@ -127,6 +127,10 @@ export const pettyCashService = {
     await axios.delete(`${BASE_URL}/petty-cash/${id}/attachments/${attId}`, { headers: authHeader(token) })
   },
 
+  reopen: async (token: string, id: number | string, reason: string): Promise<void> => {
+    await axios.post(`${BASE_URL}/petty-cash/${id}/reopen`, { reason }, { headers: authHeader(token) })
+  },
+
   cancel: async (token: string, id: number | string): Promise<void> => {
     await axios.post(`${BASE_URL}/petty-cash/${id}/cancel`, {}, { headers: authHeader(token) })
   },

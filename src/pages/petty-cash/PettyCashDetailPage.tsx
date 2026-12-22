@@ -1,6 +1,6 @@
 import FormattedNote from '@/components/common/FormattedNote'
 import React, { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Card, Descriptions, Table, Button, Space, Alert, Empty, message, Modal, Input, Tag } from 'antd'
 import { ArrowLeftOutlined, PrinterOutlined, EditOutlined, StopOutlined, CheckOutlined, CloseOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
@@ -16,6 +16,7 @@ import PettyCashStagedAttachments from '@/components/pettyCash/PettyCashStagedAt
 import { validateAttachmentFile } from '@/components/pettyCash/attachmentUtils'
 import type { PettyCashAttachment } from '@/types/pettyCash'
 import PettyCashPrint, { buildPettyCashPrintData, buildPettyCashPrintLines } from './PettyCashPrint'
+import { formatPoNoWithRevision } from '@/utils/poNo'
 
 const cardStyle: React.CSSProperties = {
   borderRadius: 12,
@@ -47,6 +48,10 @@ const PettyCashDetailPage: React.FC = () => {
   const [acting, setActing] = useState(false)
   const [rejectModal, setRejectModal] = useState(false)
   const [printing, setPrinting] = useState(false)
+  const [searchParams] = useSearchParams()
+  // "แก้ไข" of an approved row in the list comes here with ?reopen=1: open the reason box straight away
+  const [reopenModal, setReopenModal] = useState(searchParams.get('reopen') === '1')
+  const [reopenReason, setReopenReason] = useState('')
   const [rejectReason, setRejectReason] = useState('')
 
   // Assigned-approver check is identity-based (mirrors PO/Memo) — the
@@ -196,6 +201,25 @@ const PettyCashDetailPage: React.FC = () => {
     }
   }
 
+  // APPROVED → DRAFT, then straight to the edit page; the document has to be approved again.
+  const handleReopen = async () => {
+    if (!pc) return
+    if (!reopenReason.trim()) {
+      message.error('กรุณาระบุเหตุผลที่ขอแก้ไข')
+      return
+    }
+    setActing(true)
+    try {
+      await pettyCashService.reopen(accessToken, pc.id, reopenReason.trim())
+      message.success('เปิดแก้ไขเอกสารแล้ว กรุณาส่งอนุมัติใหม่หลังแก้ไข')
+      navigate(`/petty-cash/${pc.id}/edit`)
+    } catch (err: any) {
+      message.error(err?.response?.data?.message || err?.response?.data?.error || err?.message || 'เปิดแก้ไขไม่สำเร็จ')
+    } finally {
+      setActing(false)
+    }
+  }
+
   const columns = [
     { title: '#', key: 'no', width: 48, align: 'center' as const, render: (_: any, __: any, idx: number) => idx + 1 },
     {
@@ -278,9 +302,9 @@ const PettyCashDetailPage: React.FC = () => {
   return (
     <div>
       <PageHeader
-        title={pc?.pc_no ?? '...'}
+        title={pc ? formatPoNoWithRevision(pc.pc_no, pc.revision_round) : '...'}
         subtitle={pc?.purpose ?? undefined}
-        breadcrumbs={[{ title: 'หน้าหลัก' }, { title: 'เบิกเงินสดย่อย' }, { title: pc?.pc_no ?? '' }]}
+        breadcrumbs={[{ title: 'หน้าหลัก' }, { title: 'เบิกเงินสดย่อย' }, { title: pc ? formatPoNoWithRevision(pc.pc_no, pc.revision_round) : '' }]}
         extra={
           <Space>
             <Button type="primary" icon={<ArrowLeftOutlined />} onClick={() => navigate('/petty-cash')}>กลับ</Button>
@@ -311,7 +335,7 @@ const PettyCashDetailPage: React.FC = () => {
 
       <Card title={<span style={cardTitleStyle}>ข้อมูลทั่วไป</span>} style={{ ...cardStyle, marginBottom: 16 }} loading={loading}>
         <Descriptions column={2} size="small">
-          <Descriptions.Item label="เลขที่"><strong style={{ color: '#2563eb' }}>{pc?.pc_no}</strong></Descriptions.Item>
+          <Descriptions.Item label="เลขที่"><strong style={{ color: '#2563eb' }}>{pc && formatPoNoWithRevision(pc.pc_no, pc.revision_round)}</strong></Descriptions.Item>
           <Descriptions.Item label="วันที่">{pc?.pc_date ? dayjs(pc.pc_date).format('DD/MM/YYYY') : '—'}</Descriptions.Item>
           <Descriptions.Item label="โครงการ">
             {pc?.project_codes && pc.project_codes.length > 0
@@ -379,6 +403,11 @@ const PettyCashDetailPage: React.FC = () => {
 
         <div style={{ marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
           <Space>
+            {pc?.status === 'APPROVED' && isOwner && (
+              <PermissionButton menuCode="MENU_PETTY_CASH_CREATE" action="edit" icon={<EditOutlined />} onClick={() => setReopenModal(true)}>
+                ขอแก้ไขใบที่อนุมัติแล้ว
+              </PermissionButton>
+            )}
             {canDeleteDoc && (
               <Button danger icon={<StopOutlined />} onClick={handleDelete}>ลบ</Button>
             )}
@@ -401,6 +430,23 @@ const PettyCashDetailPage: React.FC = () => {
           </Space>
         </div>
       </Card>
+
+      <Modal
+        title="ขอแก้ไขใบที่อนุมัติแล้ว"
+        open={reopenModal && pc?.status === 'APPROVED' && !!isOwner}
+        onOk={handleReopen}
+        onCancel={() => { setReopenModal(false); setReopenReason('') }}
+        okText="ยืนยันเปิดแก้ไข"
+        cancelText="ยกเลิก"
+        okButtonProps={{ loading: acting }}
+      >
+        <Alert type="warning" showIcon style={{ marginBottom: 12 }}
+          message="เอกสารจะกลับเป็นร่าง ของที่รับเข้าคลังจากใบนี้จะถูกตัดออก และต้องส่งอนุมัติใหม่" />
+        <div style={{ marginBottom: 8, fontSize: 13, color: '#374151' }}>
+          เหตุผลที่ขอแก้ไข <span style={{ color: '#ef4444' }}>*</span>
+        </div>
+        <Input.TextArea rows={4} value={reopenReason} onChange={(e) => setReopenReason(e.target.value)} maxLength={500} showCount />
+      </Modal>
 
       <Modal
         title="ปฏิเสธใบเบิกเงินสดย่อย"

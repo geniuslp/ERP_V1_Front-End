@@ -8,6 +8,7 @@ import { thaiBahtText } from '@/utils/thaiBahtText'
 import type { PettyCashRequisition } from '@/types/pettyCash'
 import { formatCostCodeDisplay } from '@/utils/costCode'
 import { pcBranchLabel } from '@/constants/pettyCashBranches'
+import { formatPoNoWithRevision } from '@/utils/poNo'
 
 // Standalone Petty Cash print component, paginated the way PRPrint.tsx does it: fixed A4 pages
 // (210x297mm, flex column), page header + info grid + column header repeated on every page, rows
@@ -70,7 +71,7 @@ export const projectLabel = (code?: string | null, name?: string | null) =>
 // GET /petty-cash/:id → print data.
 export const buildPettyCashPrintData = (pc: PettyCashRequisition): PettyCashPrintData => ({
   status: pc.status,
-  pcNo: pc.pc_no ?? '',
+  pcNo: formatPoNoWithRevision(pc.pc_no ?? '', pc.revision_round),
   pcDate: dmy(pc.pc_date),
   project: projectLabel(pc.project_code, pc.project_name),
   deptCode: pc.dept_code ?? '',
