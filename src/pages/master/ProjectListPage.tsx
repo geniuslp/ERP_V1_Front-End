@@ -534,6 +534,13 @@ const ProjectListPage: React.FC = () => {
       title: 'ระยะเวลา',
       key: 'duration',
       ...rz('duration'),
+      // by end date, then start date; projects without an end date stay last in both directions
+      sorter: (a: Project, b: Project, order?: 'ascend' | 'descend' | null) => {
+        const key = (r: Project) => (r.endDate ? `${r.endDate}|${r.startDate ?? ''}` : '')
+        const [x, y] = [key(a), key(b)]
+        if (!x || !y) return x === y ? 0 : (x ? -1 : 1) * (order === 'descend' ? -1 : 1)
+        return x.localeCompare(y)
+      },
       render: (_: any, record: Project) => {
         if (!record.startDate && !record.endDate) return <span style={{ color: '#9ca3af' }}>—</span>
         const start = record.startDate ? dayjs(record.startDate).format('DD/MM/YY') : '—'
