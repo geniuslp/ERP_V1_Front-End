@@ -438,7 +438,7 @@ const POHistoryPage: React.FC = () => {
               onClick={() => navigate(`/po/approval/${record.po_id}`)}
             />
           </Tooltip>
-          {(record.status === 'DRAFT' || record.status === 'PENDING_APPROVAL') && (
+          {(record.status === 'DRAFT' || record.status === 'PENDING_APPROVAL' || (record.status === 'REJECTED' && !(record.revision_round ?? 0))) && (
             <Tooltip title="แก้ไข">
               <PermissionButton
                 menuCode={MENU_CODE}
@@ -470,7 +470,7 @@ const POHistoryPage: React.FC = () => {
           {/* Same reasoning as POStatusPage.tsx — record.can_edit_approved is
               never actually set by GET /po (list), so check status + the
               1-year window directly off record.created_at instead. */}
-          {(record.status === 'APPROVED' || record.status === 'PENDING_REAPPROVAL') &&
+          {(record.status === 'APPROVED' || record.status === 'PENDING_REAPPROVAL' || (record.status === 'REJECTED' && (record.revision_round ?? 0) > 0)) &&
             (record.created_at
               ? Date.now() - new Date(record.created_at).getTime() < 365 * 24 * 60 * 60 * 1000
               : false) && (

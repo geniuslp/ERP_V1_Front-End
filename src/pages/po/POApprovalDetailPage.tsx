@@ -294,7 +294,8 @@ const POApprovalDetailPage: React.FC = () => {
     : false
   const canEditApprovedNow =
     Boolean(po?.can_edit_approved) ||
-    (po?.status === 'PENDING_REAPPROVAL' && withinEditApprovedWindow)
+    ((po?.status === 'PENDING_REAPPROVAL' || (po?.status === 'REJECTED' && (po?.revision_round ?? 0) > 0)) &&
+      withinEditApprovedWindow)
 
   const [colW, setColW] = useState<Record<string, number>>({})
   const rz = (key: string) => {
@@ -427,7 +428,7 @@ const POApprovalDetailPage: React.FC = () => {
           <Button icon={<PrinterOutlined />} loading={printing} onClick={handlePrint}>
             พิมพ์
           </Button>
-          {(po.status === 'DRAFT' || po.status === 'PENDING_APPROVAL') && (
+          {(po.status === 'DRAFT' || po.status === 'PENDING_APPROVAL' || (po.status === 'REJECTED' && !(po.revision_round ?? 0))) && (
             <PermissionButton
               menuCode={MENU_CODE}
               action="edit"

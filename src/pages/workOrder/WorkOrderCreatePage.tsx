@@ -1220,7 +1220,7 @@ const WorkOrderCreatePage: React.FC = () => {
                   <Row gutter={[16, 0]}>
                     <Col {...FIELD_SPAN_WIDE}>
                       <Form.Item label={<span style={labelStyle}>เลขที่อ้างอิง</span>} name="ref_no" style={{ marginBottom: 0 }}>
-                        <Input style={fieldStyle} />
+                        <Input style={fieldStyle} maxLength={100} showCount />
                       </Form.Item>
                     </Col>
                   </Row>

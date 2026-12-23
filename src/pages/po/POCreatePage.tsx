@@ -111,7 +111,11 @@ interface SupplierOption {
 // again (incrementing revision_round further) rather than falling through
 // to the plain-PUT branch, which the backend rejects for this status.
 const REASON_REQUIRED_STATUSES = ['APPROVED', 'PENDING_REAPPROVAL']
-const LOCKED_STATUSES = REASON_REQUIRED_STATUSES
+
+// The save goes to edit-approved: the statuses above, or REJECTED when a reason was given (EditApprovedButton only
+// offers it for a PO rejected after an earlier approval).
+const usesReasonFlow = (status: string, reason?: string) =>
+  Boolean(reason) && [...REASON_REQUIRED_STATUSES, 'REJECTED'].includes(status.toUpperCase())
 
 const POCreatePage: React.FC = () => {
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
@@ -464,9 +468,12 @@ const POCreatePage: React.FC = () => {
         // the one exception is arriving here via EditApprovedButton's
         // mandatory-reason modal, which is the only path that can set
         // editApprovedReason.
-        const isApprovedEditFlow = REASON_REQUIRED_STATUSES.includes(statusUpper) && Boolean(editApprovedReason)
+        // rejected after an earlier approval: same reasoned flow (#R), never the plain edit
+        const rejectedAfterApproval = statusUpper === 'REJECTED' && Number(raw.revision_round ?? 0) > 0
+        const needsReason = REASON_REQUIRED_STATUSES.includes(statusUpper) || rejectedAfterApproval
+        const isApprovedEditFlow = needsReason && Boolean(editApprovedReason)
         setPoStatus(status)
-        setCanEdit(!LOCKED_STATUSES.includes(statusUpper) || isApprovedEditFlow)
+        setCanEdit(!needsReason || isApprovedEditFlow)
         setSavedPoId(raw.po_id ?? id)
 
         if (raw.requested_by != null && !Number.isNaN(Number(raw.requested_by))) {
@@ -930,7 +937,7 @@ const POCreatePage: React.FC = () => {
     // Cost code is required for every submit (incl. edit-approved, which
     // passes status undefined); only an explicit draft save skips it.
     // An approved/re-approval edit is always a submit, even via "บันทึกร่าง".
-    const isApprovedEdit = REASON_REQUIRED_STATUSES.includes(poStatus.toUpperCase()) && Boolean(editApprovedReason)
+    const isApprovedEdit = usesReasonFlow(poStatus, editApprovedReason)
     if (status !== 'DRAFT' || isApprovedEdit) {
       if (findLinesMissingCostCode(items).length > 0) {
         setHighlightMissingCost(true)
@@ -1078,7 +1085,7 @@ const POCreatePage: React.FC = () => {
         // exactly the bug this fixes: this condition previously checked
         // === 'APPROVED' only, so a PENDING_REAPPROVAL edit fell through to
         // the plain-PUT branch below and failed backend validation.
-        const isApprovedEditFlow = REASON_REQUIRED_STATUSES.includes(poStatus.toUpperCase()) && Boolean(editApprovedReason)
+        const isApprovedEditFlow = usesReasonFlow(poStatus, editApprovedReason)
 
         const res = isApprovedEditFlow
           ? await axios.put(
@@ -1334,7 +1341,7 @@ const POCreatePage: React.FC = () => {
         />
       )}
 
-      {isEdit && canEdit && REASON_REQUIRED_STATUSES.includes(poStatus.toUpperCase()) && editApprovedReason && (
+      {isEdit && canEdit && usesReasonFlow(poStatus, editApprovedReason) && (
         <Alert
           type="warning"
           showIcon
