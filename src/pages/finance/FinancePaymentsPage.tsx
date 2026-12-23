@@ -103,7 +103,7 @@ const FinancePaymentsPage: React.FC = () => {
   const [status, setStatus] = useState('')
   // เลขที่เอกสาร (WO tab) — sent as `search` (backend: ILIKE on the document number).
   const [docNo, setDocNo] = useState('')
-  // WO tab: ร้านค้า and Voucher Number search boxes (the โครงการ/แผนก box is projectCode).
+  // WO / PO tabs: ร้านค้า and Voucher Number search boxes (the โครงการ/แผนก box is projectCode).
   const [supplier, setSupplier] = useState('')
   const [apVoucher, setApVoucher] = useState('')
   // PC tab: ผู้ขอเบิก search box.
@@ -139,7 +139,7 @@ const FinancePaymentsPage: React.FC = () => {
         doc_type: type,
         project_code: filters.projectCode || undefined,
         supplier: type === 'WO' || type === 'PO' ? filters.supplier.trim() || undefined : undefined,
-        ap_voucher: type === 'WO' ? filters.apVoucher.trim() || undefined : undefined,
+        ap_voucher: type === 'WO' || type === 'PO' ? filters.apVoucher.trim() || undefined : undefined,
         requester: type === 'PC' ? filters.requester.trim() || undefined : undefined,
         payee: type === 'PC' ? filters.payee.trim() || undefined : undefined,
         branch: type === 'PC' ? filters.branch || undefined : undefined,
@@ -246,14 +246,14 @@ const FinancePaymentsPage: React.FC = () => {
       onHeaderCell: () => ({ width: payeeColWidth, onResize: handleResize(setPayeeColWidth) }),
       render: (v: string | null | undefined) => (v ? <Tooltip title={v}><span>{v}</span></Tooltip> : <span style={{ color: '#9ca3af' }}>—</span>),
     }] : []),
-    // Voucher Number (ap_voucher_no): WO only — comma-joined from the WO's contractor-log bills.
-    ...(docType === 'WO' ? [{
+    // Voucher Number (ap_voucher_no): WO and PO — comma-joined from the document's contractor-log bills.
+    ...(docType !== 'PC' ? [{
       title: 'Voucher Number',
       dataIndex: 'ap_voucher_nos',
       key: 'ap_voucher_nos',
       width: apColWidth,
       onHeaderCell: () => ({ width: apColWidth, onResize: handleResize(setApColWidth) }),
-      // The API joins a WO's voucher numbers with ", " — show them one per line (no truncation).
+      // The API joins a document's voucher numbers with ", " — show them one per line (no truncation).
       render: (v: string | null | undefined) => {
         const nos = (v ?? '').split(',').map((x) => x.trim()).filter(Boolean)
         return nos.length
@@ -362,7 +362,7 @@ const FinancePaymentsPage: React.FC = () => {
             allowClear
           />
           <Input
-            placeholder={docType === 'WO' ? 'โครงการ/แผนก' : 'โครงการ'}
+            placeholder={docType === 'WO' ? 'โครงการ/แผนก' : docType === 'PO' ? 'ชื่อ / รหัสโครงการ' : 'โครงการ'}
             value={projectCode}
             onChange={(e) => setProjectCode(e.target.value)}
             onPressEnter={() => fetchList(1)}
@@ -407,7 +407,7 @@ const FinancePaymentsPage: React.FC = () => {
               allowClear
             />
           )}
-          {docType === 'WO' && (
+          {(docType === 'WO' || docType === 'PO') && (
             <>
               <Input
                 placeholder="Voucher Number"
@@ -431,7 +431,7 @@ const FinancePaymentsPage: React.FC = () => {
           components={{ header: { cell: ResizableTitle } }}
           scroll={{
             x:
-              docNoColWidth + (docType === 'PC' ? 0 : supplierColWidth) + (docType === 'WO' ? apColWidth : 0) + (docType === 'PC' ? requesterColWidth + payeeColWidth : 0) + projectColWidth + netAmountColWidth +
+              docNoColWidth + (docType === 'PC' ? 0 : supplierColWidth) + (docType === 'PC' ? 0 : apColWidth) + (docType === 'PC' ? requesterColWidth + payeeColWidth : 0) + projectColWidth + netAmountColWidth +
               (docType === 'PC' ? 0 : receivingColWidth) + paidColWidth + remainingColWidth + ACTION_COL_WIDTH,
           }}
           dataSource={data}

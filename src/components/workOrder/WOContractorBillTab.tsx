@@ -8,6 +8,7 @@ import axios from 'axios'
 import dayjs from 'dayjs'
 import type { ColumnsType } from 'antd/es/table'
 import { useAppSelector } from '@/store'
+import { financeService } from '@/services/financeService'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL
 
@@ -98,6 +99,8 @@ interface Props {
   // Called after a bill was saved, with the record id.
   onBillSaved?: (recordId: number) => void
   woId?: number
+  // PC only: the petty cash document, to also list what was paid through a cover page (ใบปะหน้า).
+  pcId?: number
   // Which document the log belongs to. PC (petty cash) has no advance payment and no VAT.
   kind?: 'WO' | 'PO' | 'PC'
   supplierName?: string
@@ -135,6 +138,7 @@ interface InvoiceHistoryRow {
   pay_date: string | null
   description?: string | null
   invoice_amount: number | null
+  ap_voucher_no?: string | null
 }
 
 interface BillDetail {
@@ -194,7 +198,7 @@ interface BillForm {
 }
 
 const WOContractorBillTab: React.FC<Props> = ({
-  logId, onEnsureLog, onBillSaved, woId, kind, supplierName, creditTermDays, contractAmount, payableNow, icDocs, advanceTotal, advanceDeducted, defaultAdvPct, locked, overrideReason,
+  logId, onEnsureLog, onBillSaved, woId, pcId, kind, supplierName, creditTermDays, contractAmount, payableNow, icDocs, advanceTotal, advanceDeducted, defaultAdvPct, locked, overrideReason,
 }) => {
   // No woId = this tab belongs to a PO (WOContractorLogPanel passes woId only for a work order).
   const isPC = kind === 'PC'
@@ -283,6 +287,25 @@ const WOContractorBillTab: React.FC<Props> = ({
   }, [logId])
 
   useEffect(() => { loadBills() }, [loadBills])
+
+  // PC paid through a cover page has no bill: those payments are in the payment log (cancelled ones are left out).
+  const [coverPays, setCoverPays] = useState<BillListItem[]>([])
+  useEffect(() => {
+    if (!isPC || !pcId) return
+    let live = true
+    financeService.getLog(accessToken, 'PC', pcId)
+      .then((log) => {
+        const cancelled = new Set(log.map((l) => l.reverses_id).filter((v) => v != null))
+        if (live) setCoverPays(log
+          .filter((l) => l.ap_voucher_no && l.amount_paid > 0 && !cancelled.has(l.id))
+          .map((l) => ({
+            id: -l.id, bill_type: 'PROGRESS' as BillType, installment_no: null, status: 'SAVED' as BillStatus,
+            ap_voucher_no: l.ap_voucher_no ?? null, net_amount: l.amount_paid, paid_at: l.paid_date,
+          })))
+      })
+      .catch((e) => { if (live) message.error(errText(e, 'โหลดประวัติการจ่ายเงินไม่สำเร็จ')) })
+    return () => { live = false }
+  }, [isPC, pcId, accessToken])
 
   // Progress bills pick one of the WO's contract installments (งวดงาน) for the "เงินงวดนี้" line.
   useEffect(() => {
@@ -805,7 +828,7 @@ const WOContractorBillTab: React.FC<Props> = ({
             rowKey="id"
             size="small"
             pagination={false}
-            dataSource={bills.filter((b) => b.status === 'SAVED')}
+            dataSource={[...coverPays, ...bills.filter((b) => b.status === 'SAVED')]}
             locale={{ emptyText: 'ยังไม่มีการจ่าย' }}
             columns={[
               { title: 'ลำดับ', width: 80, align: 'center' as const, render: (_: unknown, __: BillListItem, i: number) => i + 1 },
@@ -830,13 +853,14 @@ const WOContractorBillTab: React.FC<Props> = ({
           size="small"
           pagination={false}
           dataSource={invoiceHistory}
-          scroll={{ x: 1280 }}
+          scroll={{ x: 1420 }}
           locale={{ emptyText: 'ยังไม่มีรายการที่บันทึก' }}
           summary={() => (
             <Table.Summary.Row>
-              <Table.Summary.Cell index={0} colSpan={4} align="right"><strong>รวมมูลค่า/INV ที่เบิก</strong></Table.Summary.Cell>
-              <Table.Summary.Cell index={4} align="right"><strong>{money(historyTotal)}</strong></Table.Summary.Cell>
-              <Table.Summary.Cell index={5} colSpan={5} />
+              <Table.Summary.Cell index={0} colSpan={5} align="right"><strong>รวมมูลค่า/INV ที่เบิก</strong></Table.Summary.Cell>
+              <Table.Summary.Cell index={5} align="right"><strong>{money(historyTotal)}</strong></Table.Summary.Cell>
+              {/* a PO hides วันที่ส่งมอบงาน and วันที่วางบิล */}
+              <Table.Summary.Cell index={6} colSpan={isPO ? 3 : 5} />
             </Table.Summary.Row>
           )}
           rowClassName={(r) => (r.bill_id === billId ? 'ant-table-row-selected' : '')}
@@ -845,6 +869,7 @@ const WOContractorBillTab: React.FC<Props> = ({
             { title: 'ประเภท', dataIndex: 'bill_type', width: 150, render: (v: BillType) => BILL_TYPE_LABEL[v] ?? v },
             { title: 'ใบกำกับภาษี / INVOICE NO.', dataIndex: 'invoice_no', render: (v: string | null) => v || '—' },
             { title: 'INVOICE DATE', dataIndex: 'invoice_date', width: 130, render: (v: string | null) => (v ? dayjs(v).format('DD/MM/YYYY') : '—') },
+            { title: 'Voucher Number', dataIndex: 'ap_voucher_no', width: 150, render: (v: string | null) => v || '—' },
             {
               title: 'มูลค่า/INV ที่เบิก', dataIndex: 'invoice_amount', width: 150, align: 'right' as const,
               render: (v: number | null) => (v == null ? '—' : money(Number(v))),

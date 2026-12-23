@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { useAppDispatch } from '@/store'
 import { loginStart, loginSuccess, loginFailure } from '@/store/slices/authSlice'
 import type { User } from '@/types'
-import { SESSION_EXPIRED_KEY } from '@/services/api'
+import { SESSION_EXPIRED_KEY, takeReturnTo } from '@/services/api'
 import BrandLogo from '@/components/common/BrandLogo'
 
 const { Title, Text } = Typography
@@ -73,7 +73,7 @@ const LoginPage: React.FC = () => {
       }))
       
       message.success('เข้าสู่ระบบสำเร็จ')
-      navigate('/')
+      navigate(takeReturnTo(), { replace: true })
     } catch {
       dispatch(loginFailure())
       message.error('เข้าสู่ระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')

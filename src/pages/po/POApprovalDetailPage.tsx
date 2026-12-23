@@ -163,6 +163,7 @@ const POApprovalDetailPage: React.FC = () => {
   const fetchDetail = async () => {
     if (!id) return
     setLoading(true)
+    setNotFound(false) // the page is reused when moving from one PO to another
     try {
       const res = await poApprovalService.getDetail(accessToken, id, { forApproval })
       setPo(res.data.data)

@@ -374,6 +374,7 @@ const WOContractorLogPanel: React.FC<Props> = ({ woId: woIdProp, poId, pcId, onB
         onEnsureLog={ensureLog}
         onBillSaved={refreshCredit}
         woId={isPO || isPC ? undefined : woId}
+        pcId={pcId}
         kind={isPC ? 'PC' : isPO ? 'PO' : 'WO'}
         supplierName={woCtx.supplier}
         creditTermDays={woCtx.credit}

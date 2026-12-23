@@ -119,6 +119,8 @@ const POHistoryPage: React.FC = () => {
   const [searchText, setSearchText] = useState('')
   // Search by supplier (ร้านค้า) name — part of the name, applied on Enter / the search button.
   const [supplierText, setSupplierText] = useState('')
+  // Search by project code or name, applied on Enter / the search button.
+  const [projectText, setProjectText] = useState('')
 
   // Red flag, same rules as the Memo list: column only when the server says can_flag; the header icon shows flagged only.
   const [canFlag, setCanFlag] = useState(false)
@@ -184,7 +186,7 @@ const POHistoryPage: React.FC = () => {
   const fetchData = async (p = page, l = limit) => {
     setLoading(true)
     try {
-      const res = await poApprovalService.getList(accessToken, { page: p, page_size: l, order_type: orderTypeFilter, search: searchText || undefined, supplier: supplierText || undefined, flagged: flaggedOnly || undefined })
+      const res = await poApprovalService.getList(accessToken, { page: p, page_size: l, order_type: orderTypeFilter, search: searchText || undefined, supplier: supplierText || undefined, project: projectText || undefined, flagged: flaggedOnly || undefined })
       setCanFlag(!!(res.data as { can_flag?: boolean }).can_flag)
       const data = res.data.data
       setItems(Array.isArray(data.data) ? data.data : [])
@@ -198,7 +200,7 @@ const POHistoryPage: React.FC = () => {
     }
   }
 
-  useEffect(() => { fetchData(page, limit) }, [page, limit, orderTypeFilter, searchText, supplierText, flaggedOnly])
+  useEffect(() => { fetchData(page, limit) }, [page, limit, orderTypeFilter, searchText, supplierText, projectText, flaggedOnly])
 
   const handleDelete = async (poId: number) => {
     try {
@@ -536,6 +538,12 @@ const POHistoryPage: React.FC = () => {
             placeholder="ค้นหาร้านค้า"
             style={{ width: 240 }}
             onSearch={(v) => { setSupplierText(v.trim()); setPage(1) }}
+          />
+          <Input.Search
+            allowClear
+            placeholder="ค้นหาชื่อโครงการ / รหัสโครงการ"
+            style={{ width: 280 }}
+            onSearch={(v) => { setProjectText(v.trim()); setPage(1) }}
           />
         </Space>
         <RowTintLegend items={ROW_TINT_LEGEND} style={{ marginLeft: 16 }} />

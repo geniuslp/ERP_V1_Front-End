@@ -28,6 +28,8 @@ export const poApprovalService = {
       po_no?: string
       flagged?: boolean // only flagged POs
       supplier?: string
+      // Part of the project code or name.
+      project?: string
       created_by_name?: string
       order_type?: string
       // Matches po_no or the pr_no of any linked PR (ILIKE).

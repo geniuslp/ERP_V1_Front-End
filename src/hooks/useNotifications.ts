@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import { useAppSelector } from '@/store'
+import { ensureFreshToken } from '@/services/api'
 
 const BASE_URL: string = (import.meta as any).env?.VITE_API_URL ?? ''
 
@@ -94,9 +95,12 @@ export function useNotifications(onPush?: (n: AppNotification) => void, refreshK
     let retry = 0
     let timer: ReturnType<typeof setTimeout> | undefined
 
-    const connect = () => {
+    const connect = async () => {
+      // an idle page sends no HTTP request, so nothing else would renew an expired token. A renewed token
+      // changes accessToken, which closes this effect and starts a new one.
+      const token = (await ensureFreshToken()) ?? accessToken
       if (closed) return
-      ws = new WebSocket(`${wsBase()}/ws/notifications?token=${encodeURIComponent(accessToken)}`)
+      ws = new WebSocket(`${wsBase()}/ws/notifications?token=${encodeURIComponent(token)}`)
       ws.onopen = () => {
         retry = 0
         reload() // catch up on anything missed while disconnected

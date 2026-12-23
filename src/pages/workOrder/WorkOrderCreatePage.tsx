@@ -7,6 +7,8 @@ import { SaveOutlined, SendOutlined, CloseOutlined, ArrowLeftOutlined, ArrowRigh
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import axios from 'axios'
 import dayjs, { type Dayjs } from 'dayjs'
+import { calcDisc } from '@/utils/poCalc'
+import { formatMoney } from '@/utils/formatMoney'
 import PageHeader from '@/components/common/PageHeader'
 import PermissionButton from '@/components/common/PermissionButton'
 import WorkOrderPrintTrigger from '@/components/workOrder/WorkOrderPrintTrigger'
@@ -152,9 +154,9 @@ const WorkOrderCreatePage: React.FC = () => {
   const attachRef = useRef<WOAttachmentHandle>(null)
   const woId: number | string | undefined = id ?? createdId
   const isEditApproved = !!editApprovedReason && (loadedStatus === 'APPROVED' || loadedStatus === 'PENDING_REAPPROVAL')
-  // Editing an existing, not-yet-approved WO: the contract amount may not go below the loaded value.
-  // Edit-approved mode (and create) has no floor.
-  const contractFloor: number | undefined = isEdit && !isEditApproved ? loadedContractAmount : undefined
+  // Editing a REJECTED WO: the contract amount may not go below the loaded value.
+  // DRAFT, PENDING_APPROVAL, edit-approved mode and create have no floor.
+  const contractFloor: number | undefined = isEdit && !isEditApproved && loadedStatus === 'REJECTED' ? loadedContractAmount : undefined
   const CONTRACT_LOWER_MSG = 'การลดมูลค่าสัญญาทำได้เฉพาะการแก้ไขหลังอนุมัติ'
 
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([])
@@ -320,6 +322,13 @@ const WorkOrderCreatePage: React.FC = () => {
   const [taxOpen, setTaxOpen] = useState(false)
   const [useDisc, setUseDisc] = useState(false)
   const [discType, setDiscType] = useState<'pct' | 'amt'>('pct')
+  // Tab 2: the lines (after discount, before VAT / WHT) may not be worth more than the contract.
+  const linesValue = Math.round((items.reduce((s, r) => {
+    const amt = r.qty * r.unit_price
+    return s + amt - (useDisc ? calcDisc(amt, r.disc ?? 0, r.disc_type ?? discType) : 0)
+  }, 0) + Number.EPSILON) * 100) / 100
+  const linesExceed = linesValue > (Number(watchedContractAmount) || 0) + 0.005
+  const linesExceedMsg = `ยอดรายการ ${formatMoney(linesValue)} บาท มากกว่ามูลค่าสัญญา ${formatMoney(watchedContractAmount ?? 0)} บาท`
   // VAT is ticked by default on a new WO (the user unticks it when not needed). Edit mode overwrites this with the
   // saved wo.use_vat when the document loads, so an existing WO keeps whatever it was saved with.
   const [useVat, setUseVat] = useState(true)
@@ -626,6 +635,26 @@ const WorkOrderCreatePage: React.FC = () => {
   const saveErrorMessage = (err: any) =>
     err?.response?.data?.message || err?.response?.data?.error || err?.message || 'บันทึกไม่สำเร็จ'
 
+  // Over the approver's limit: pick another approver in a popup, then repeat the save that failed.
+  const [approverPick, setApproverPick] = useState<'header' | 'draft' | 'submit' | null>(null)
+  const [newApprover, setNewApprover] = useState<number | undefined>()
+  const handleSaveError = (err: any, action: 'header' | 'draft' | 'submit') => {
+    const msg: string = saveErrorMessage(err)
+    if (!msg.includes('เกินวงเงินอนุมัติ')) {
+      message.error(msg)
+      return
+    }
+    setNewApprover(undefined)
+    setApproverPick(action)
+  }
+  const confirmNewApprover = () => {
+    const action = approverPick
+    form.setFieldValue('approver_id', newApprover)
+    setApproverPick(null)
+    if (action === 'header') void handleSaveHeader()
+    else void handleSaveWithLines(action === 'submit')
+  }
+
   const validateHeader = async (): Promise<boolean> => {
     try {
       await form.validateFields()
@@ -664,7 +693,7 @@ const WorkOrderCreatePage: React.FC = () => {
       if (await savePaymentConditions(savedId)) message.success('บันทึกข้อมูลหนังสือสั่งจ้างสำเร็จ')
       setActiveTab('items')
     } catch (err: any) {
-      message.error(saveErrorMessage(err))
+      handleSaveError(err, 'header')
     } finally {
       setSaving(false)
     }
@@ -681,6 +710,10 @@ const WorkOrderCreatePage: React.FC = () => {
     }
     if (!(await validateHeader())) {
       setActiveTab('header')
+      return
+    }
+    if (linesExceed) {
+      message.warning(linesExceedMsg)
       return
     }
     // ผู้อนุมัติ is required only when submitting for approval (not for a draft save).
@@ -703,7 +736,7 @@ const WorkOrderCreatePage: React.FC = () => {
       }
       navigate(`/work-order/${savedId}`)
     } catch (err: any) {
-      message.error(saveErrorMessage(err))
+      handleSaveError(err, submitForApproval ? 'submit' : 'draft')
     } finally {
       setSaving(false)
     }
@@ -1281,6 +1314,7 @@ const WorkOrderCreatePage: React.FC = () => {
                     onUseWhtChange={setUseWht}
                   />
                 </div>
+                {linesExceed && <Alert type="error" showIcon message={linesExceedMsg} style={{ margin: '16px 24px 0' }} />}
                 {/* ผู้อนุมัติ — bottom of page 2 (below line items / totals, above the action bar); required only
                     on submit for approval. Page 2 sits outside the page-1 <Form autoComplete="off">, so this wraps the item in a
                     non-rendering <Form autoComplete="off" component={false}> bound to the same form instance. */}
@@ -1376,6 +1410,34 @@ const WorkOrderCreatePage: React.FC = () => {
           },
         ]}
       />
+      <Modal
+        open={approverPick !== null}
+        title="เลือกผู้อนุมัติใหม่"
+        okText="ใช้ผู้อนุมัตินี้และบันทึก"
+        cancelText="ยกเลิก"
+        okButtonProps={{ disabled: !newApprover }}
+        onOk={confirmNewApprover}
+        onCancel={() => setApproverPick(null)}
+      >
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message={`ยอดเอกสาร (ก่อน VAT) ${formatMoney(approvalAmount)} บาท เกินวงเงินอนุมัติของผู้อนุมัติคนเดิม`}
+          description="กรุณาเลือกผู้อนุมัติท่านอื่น แล้วระบบจะบันทึกต่อให้"
+        />
+        <Select
+          style={{ width: '100%' }}
+          placeholder="- เลือกผู้อนุมัติ -"
+          showSearch
+          optionFilterProp="label"
+          loading={approversLoading}
+          value={newApprover}
+          onChange={setNewApprover}
+          options={approvers}
+          notFoundContent={approversLoading ? 'กำลังโหลด...' : NO_APPROVER_WITHIN_LIMIT}
+        />
+      </Modal>
     </div>
   )
 }

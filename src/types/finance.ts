@@ -79,6 +79,8 @@ export interface FinancePaymentLogEntry {
   reverses_id?: number | null
   created_at: string
   created_by: number
+  // set only on rows from paying a petty cash cover page
+  ap_voucher_no?: string | null
 }
 
 export interface RecordPaymentPayload {
