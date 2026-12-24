@@ -171,6 +171,8 @@ export interface WorkOrder {
   // ── Cost-code line items (mirrors PO's use_discount/discount_type/use_vat/
   // use_wht header flags + per-line discount/wht_rate — see WorkOrderLine) ──
   use_discount?: boolean
+  // Flat baht off the whole WO before VAT / WHT; already included in discount_amount.
+  special_discount_amount?: number
   discount_type?: 'pct' | 'amt'
   use_vat?: boolean
   use_wht?: boolean

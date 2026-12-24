@@ -125,7 +125,7 @@ function calcSummary(data:WOPOData) {
   // pre-discount/VAT/WHT total_amount over summing possibly-paginated/rounded
   // client-side line amounts, falling back for responses/mock data without it.
   const subtotal = data.totalAmt ?? data.items.reduce((s,it)=>s+lineAmt(it),0)
-  const disc = data.useDiscount ? data.extraDiscAmt : 0
+  const disc = data.extraDiscAmt // header special discount; independent of the per-line discount switch
   const afterDisc = subtotal - disc
   // PO prefers the backend's authoritative header-level vat_amount here with
   // no client-side fallback — WO has no such backend field (data.vatAmt is

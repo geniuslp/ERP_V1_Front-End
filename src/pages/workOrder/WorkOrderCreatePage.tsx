@@ -322,11 +322,12 @@ const WorkOrderCreatePage: React.FC = () => {
   const [taxOpen, setTaxOpen] = useState(false)
   const [useDisc, setUseDisc] = useState(false)
   const [discType, setDiscType] = useState<'pct' | 'amt'>('pct')
+  const [specialDisc, setSpecialDisc] = useState(0)
   // Tab 2: the lines (after discount, before VAT / WHT) may not be worth more than the contract.
   const linesValue = Math.round((items.reduce((s, r) => {
     const amt = r.qty * r.unit_price
     return s + amt - (useDisc ? calcDisc(amt, r.disc ?? 0, r.disc_type ?? discType) : 0)
-  }, 0) + Number.EPSILON) * 100) / 100
+  }, -specialDisc) + Number.EPSILON) * 100) / 100
   const linesExceed = linesValue > (Number(watchedContractAmount) || 0) + 0.005
   const linesExceedMsg = `ยอดรายการ ${formatMoney(linesValue)} บาท มากกว่ามูลค่าสัญญา ${formatMoney(watchedContractAmount ?? 0)} บาท`
   // VAT is ticked by default on a new WO (the user unticks it when not needed). Edit mode overwrites this with the
@@ -487,6 +488,7 @@ const WorkOrderCreatePage: React.FC = () => {
         })))
         setUseDisc(Boolean(wo.use_discount))
         setDiscType(wo.discount_type === 'amt' ? 'amt' : 'pct')
+        setSpecialDisc(Number(wo.special_discount_amount ?? 0))
         setUseVat(Boolean(wo.use_vat))
         setUseWht(Boolean(wo.use_wht))
         updateContractAmountText(wo.contract_amount ?? null)
@@ -586,6 +588,7 @@ const WorkOrderCreatePage: React.FC = () => {
       discount_type: discType,
       use_vat: useVat,
       use_wht: useWht,
+      special_discount_amount: specialDisc,
     }
     if (!includeLines) return header
     return {
@@ -780,6 +783,7 @@ const WorkOrderCreatePage: React.FC = () => {
             discount_type: discType,
             use_vat: useVat,
             use_wht: useWht,
+            special_discount_amount: specialDisc,
             lines: items.map((item, i): WorkOrderLine => ({
               line_no: i + 1,
               cost_code: item.cost_code,
@@ -1296,6 +1300,8 @@ const WorkOrderCreatePage: React.FC = () => {
                       onTaxToggle={() => setTaxOpen((v) => !v)}
                       useDisc={useDisc}
                       discType={discType}
+                      specialDisc={specialDisc}
+                      onSpecialDiscChange={setSpecialDisc}
                       useVat={useVat}
                       useWht={useWht}
                       defaultWhtRate={defaultWhtRate}

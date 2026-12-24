@@ -123,11 +123,16 @@ const WorkOrderDetailPage: React.FC = () => {
       totalVat += w.use_vat ? af * 0.07 : 0
       totalWht += w.use_wht ? af * ((r.wht_rate ?? 3) / 100) : 0
     })
-    return { subtotal, totalDisc, totalVat, totalWht, net: subtotal - totalDisc + totalVat - totalWht }
+    const special = Number(w.special_discount_amount ?? 0)
+    const linesNet = subtotal - totalDisc
+    const factor = special > 0 && linesNet > 0 ? Math.max(linesNet - special, 0) / linesNet : 1
+    totalVat *= factor
+    totalWht *= factor
+    return { subtotal, totalDisc, special, totalVat, totalWht, net: linesNet - special + totalVat - totalWht }
   }
 
   const renderTotals = (w: WorkOrder) => {
-    const { subtotal, totalDisc, totalVat, totalWht, net } = calcTotals(w)
+    const { subtotal, totalDisc, special, totalVat, totalWht, net } = calcTotals(w)
     const rowStyle: React.CSSProperties = { display: 'flex', justifyContent: 'space-between', width: '100%', gap: isMobile ? 16 : 48 }
     return (
       <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, minWidth: isMobile ? 0 : 240, width: isMobile ? '100%' : undefined }}>
@@ -139,6 +144,12 @@ const WorkOrderDetailPage: React.FC = () => {
           <div style={rowStyle}>
             <span style={{ fontSize: 12, color: '#64748b' }}>ส่วนลด</span>
             <span style={{ fontSize: 12, color: '#22c55e' }}>- ฿ {money(totalDisc)}</span>
+          </div>
+        )}
+        {special > 0 && (
+          <div style={rowStyle}>
+            <span style={{ fontSize: 12, color: '#64748b' }}>ส่วนลดพิเศษ</span>
+            <span style={{ fontSize: 12, color: '#22c55e' }}>- ฿ {money(special)}</span>
           </div>
         )}
         {w.use_vat && (

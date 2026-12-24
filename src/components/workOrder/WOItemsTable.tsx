@@ -53,6 +53,9 @@ interface WOItemsTableProps {
   useWht?: boolean
   // Rate shown/used for lines whose wht_rate the user never set (from GET /work-order/wht-defaults by contract_type).
   defaultWhtRate?: number
+  // Flat baht off the whole document, before VAT / WHT (the footer input).
+  specialDisc?: number
+  onSpecialDiscChange?: (value: number) => void
 }
 
 // Mirrors POItemsTable.tsx's structure/behavior (same editable-table +
@@ -69,6 +72,7 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
   useVat = false,
   useWht = false,
   defaultWhtRate = 3,
+  specialDisc = 0, onSpecialDiscChange,
 }) => {
   const [costCodeModalRowKey, setCostCodeModalRowKey] = useState<string | null>(null)
   // Row whose รายละเอียด is being filled from the material list (the text stays typeable).
@@ -439,7 +443,12 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
             totalVat += useVat ? af * 0.07 : 0
             totalWht += useWht ? af * ((r.wht_rate ?? defaultWhtRate) / 100) : 0
           })
-          const net = subtotal - totalDisc + totalVat - totalWht
+          // the special discount reduces the VAT / WHT base, spread over the lines by value
+          const linesNet = subtotal - totalDisc
+          const factor = specialDisc > 0 && linesNet > 0 ? Math.max(linesNet - specialDisc, 0) / linesNet : 1
+          totalVat *= factor
+          totalWht *= factor
+          const net = linesNet - specialDisc + totalVat - totalWht
           const totalColSpan = baseColCount + 1 + taxColumns.length + 1
 
           return (
@@ -457,6 +466,21 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
                         <span style={{ fontSize: 12, fontWeight: 500, color: '#22c55e' }}>- ฿ {totalDisc.toLocaleString('th-TH', { minimumFractionDigits: 2 })}</span>
                       </div>
                     )}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%', gap: 48 }}>
+                      <span style={{ fontSize: 12, color: '#64748b' }}>ส่วนลดพิเศษ (บาท)</span>
+                      <InputNumber
+                        size="small"
+                        min={0}
+                        precision={2}
+                        placeholder="0.00"
+                        value={specialDisc || null}
+                        status={specialDisc > linesNet + 0.005 ? 'error' : undefined}
+                        style={{ width: 140 }}
+                        formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                        parser={(v) => Number((v ?? '').replace(/,/g, ''))}
+                        onChange={(v) => onSpecialDiscChange?.(Number(v ?? 0))}
+                      />
+                    </div>
                     {useVat && (
                       <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', gap: 48 }}>
                         <span style={{ fontSize: 12, color: '#64748b' }}>VAT 7%</span>

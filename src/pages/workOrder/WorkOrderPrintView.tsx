@@ -67,7 +67,7 @@ function mapWorkOrderToPOStyle(data: WOPrintData, jobNames: Record<string, strin
     createdByUsername: data.created_by_username ?? '',
     approvalSignature: data.approval_signature ?? null,
     items,
-    extraDiscAmt: 0, // WO has no separate header-level override discount
+    extraDiscAmt: Number(data.special_discount_amount ?? 0), // WO's flat special discount (before VAT / WHT)
     shippingAmt: 0, // WO has no shipping concept
     remark: data.other_terms ?? '',
     useDiscount: useDisc,
