@@ -119,9 +119,21 @@ export const ensureFreshToken = async (): Promise<string | undefined> => {
   if (!token || !expiresSoon(token) || Date.now() - lastRefreshAt < 60_000) return token
   try {
     return await refreshAccessToken()
-  } catch {
+  } catch (e) {
+    // refresh token rejected (expired / user disabled): the session is over, even if nobody has clicked anything yet
+    const status = (e as { response?: { status?: number } })?.response?.status
+    if (status === 400 || status === 401) redirectToLogin(true)
     return token
   }
+}
+
+// An open page renews by itself, without waiting for a click.
+if (typeof window !== 'undefined') {
+  window.setInterval(() => void ensureFreshToken(), 60_000)
+  // logged out in another tab: follow it, otherwise this tab's renewal would write the session back
+  window.addEventListener('storage', (event) => {
+    if (event.key === storageKey('erp_tokens') && event.newValue === null) redirectToLogin()
+  })
 }
 
 // A phone brings the app back from the background with yesterday's token.
@@ -160,12 +172,15 @@ const attachInterceptors = (instance: AxiosInstance | AxiosStatic) => {
           // axios call when VITE_API_URL is relative (/api/v1/api/v1/... -> 404 on the server).
           return instance(original)
         } catch (e) {
-          // no network / server down is not a reason to log out
+          // The server already said 401, so the session is unusable unless the renewal can be tried again:
+          // only no network / timeout / 5xx (deploy, server down) keeps the user on the page.
           const status = (e as { response?: { status?: number } })?.response?.status
-          if (status === 400 || status === 401 || !store.getState().auth.tokens?.refreshToken) redirectToLogin(true)
+          if ((status && status < 500) || !store.getState().auth.tokens?.refreshToken) redirectToLogin(true)
           return Promise.reject(e)
         }
       }
+      // still 401 with a freshly renewed token: nothing on this page can work any more
+      if (error.response?.status === 401 && original?._retry) redirectToLogin(true)
       return Promise.reject(error)
     }
   )
