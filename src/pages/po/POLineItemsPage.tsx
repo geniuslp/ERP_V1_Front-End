@@ -20,8 +20,8 @@ const { RangePicker } = DatePicker
 const fmtMoney = (v?: number | null) =>
   v == null ? '-' : v.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
-// Pre-VAT amount after discount. GET /po returns total_amount as the pre-discount sum, so subtract.
-const preVat = (r: POListItem) => (r.total_amount ?? 0) - (r.discount_amount ?? 0)
+// Value before VAT after every discount (line 1/2/3 and Special Discount). total_amount is the sum before any discount.
+const preVat = (r: POListItem) => r.pre_vat_amount ?? (r.total_amount ?? 0) - (r.discount_amount ?? 0)
 
 const creditText = (v: POListItem['credit']) => {
   if (v == null || v === '') return '-'
@@ -261,7 +261,7 @@ const POLineItemsPage: React.FC = () => {
       key: 'pre_vat',
       align: 'right',
       ...resizable('pre_vat'),
-      render: (v?: number) => fmtMoney(v),
+      render: (_v: unknown, r: POListItem) => fmtMoney(preVat(r)),
     },
     {
       title: 'ยอดรวม VAT',
