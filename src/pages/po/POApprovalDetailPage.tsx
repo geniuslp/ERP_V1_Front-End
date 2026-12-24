@@ -570,6 +570,12 @@ const POApprovalDetailPage: React.FC = () => {
             <FormattedNote value={po.remarks} empty="-" />
           </Descriptions.Item>
         </Descriptions>
+        {po.is_advance_payment && (
+          <div style={{ marginTop: 16, padding: 16, borderRadius: 10, background: '#eff6ff', border: '1px solid #1d4ed8' }}>
+            <div style={{ color: '#1d4ed8', fontWeight: 600, marginBottom: 4 }}>Advance Payment</div>
+            <FormattedNote value={po.advance_payment_note} empty="-" />
+          </div>
+        )}
       </div>
 
       {/* Line items */}

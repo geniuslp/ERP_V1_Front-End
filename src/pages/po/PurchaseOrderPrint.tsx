@@ -6,7 +6,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import ReactDOM from 'react-dom'
 import dayjs from 'dayjs'
 import logo from '../../components/asset/Genius Logo-01.jpg'
-import { calcDisc, sumLineAmtDiscounts, type DiscType } from '@/utils/poCalc'
+import { calcDisc, type DiscType } from '@/utils/poCalc'
 import { formatPoNoWithRevision } from '@/utils/poNo'
 import { formatItemLabel } from '@/utils/itemLabel'
 import { thaiBahtText } from '@/utils/thaiBahtText'
@@ -174,11 +174,6 @@ function normalizeData(raw: POData): POData {
   }
 }
 
-// Only a PERCENTAGE discount type is applied at the line level — an AMOUNT
-// (baht) discount type is deliberately NOT subtracted here. Per the revised
-// requirement, amt-type discounts don't belong on this line's Total at all;
-// they're rolled up into the summary box's header-level "Special Discount"
-// instead (see calcSummary's `disc`), so the money isn't silently dropped.
 // A PO that is not (currently) approved prints with the "DRAFT" watermark: still a draft, waiting for approval
 // (first time or after an edit of an approved PO) or rejected. APPROVED and later statuses print clean.
 const PO_NOT_APPROVED_STATUSES = ['DRAFT', 'PENDING_APPROVAL', 'PENDING_REAPPROVAL', 'REJECTED']
@@ -200,7 +195,7 @@ const lineStepDisc = (it:POItem) => {
 }
 const lineAmt = (it:POItem) => {
   const b = it.qty*it.pricePerUnit
-  return (it.discType==='amt' ? b : b-calcDisc(b,it.disc,'pct')) - lineStepDisc(it)
+  return b - calcDisc(b, it.disc, it.discType ?? 'pct') - lineStepDisc(it)
 }
 const lineVat = (it:POItem) => lineAmt(it)*it.vatPct/100
 const lineWht = (it:POItem) => lineAmt(it)*it.whtPct/100
@@ -221,14 +216,9 @@ function calcSummary(data:POData) {
   // per-line vatPct sum always defaulted to 0. Use the backend's authoritative
   // header-level vat_amount instead, same useX-flag-gated pattern as discount.
   const totalVat = data.useVat ? (data.vatAmt ?? 0) : 0
-  // Special Discount = the header-level discount panel's own amount (gated by
-  // useDiscount, unrelated to any line) PLUS every line's amt-type discount
-  // rolled up here — those are intentionally excluded from lineAmt() above,
-  // so without this they'd vanish from the printed total instead of showing
-  // up as a discount anywhere.
-  const lineAmtDiscSum = sumLineAmtDiscounts(
-    data.items.map(it=>({ discType: it.discType, disc: it.disc, qty: it.qty, unitPrice: it.pricePerUnit })))
-  const disc = (data.useDiscount ? data.extraDiscAmt : 0) + lineAmtDiscSum + (data.specialDiscAmt ?? 0)
+  // The line discounts (1 / 2 / 3, % or baht) are already inside each line's Total, so inside Subtotal.
+  // The Special Discount row is the end-of-bill Special Discount only.
+  const disc = data.specialDiscAmt ?? 0
   const afterDisc = subtotal - disc
   const whtRates = [...new Set(data.items.filter(i=>i.whtPct>0).map(i=>i.whtPct))]
   const whtRate = whtRates.length>0 ? whtRates[0] : 0
@@ -415,10 +405,11 @@ const ItemRow = ({row,rowRef}:{row:POItem;rowRef?:React.Ref<HTMLTableRowElement>
     <td style={{textAlign:'center'}}>{row.qty||''}</td>
     <td style={{textAlign:'center'}}>{row.unit}</td>
     <td style={{textAlign:'right'}}>{row.pricePerUnit?thb(row.pricePerUnit):''}</td>
-    {/* amt-type discounts are never shown per line — they're rolled into the
-        summary box's Special Discount instead (see calcSummary). */}
-    {/* Every % round on the line, e.g. "5% + 3% + 2%" (an amt-type first discount is not shown, see above). */}
-    <td style={{textAlign:'center'}}>{[row.discType==='pct' ? row.disc : 0, row.disc2 ?? 0, row.disc3 ?? 0].filter((p)=>p>0).map((p)=>`${p}%`).join(' + ')}</td>
+    {/* Every discount of the line, e.g. "5% + 3% + 2%" (a baht first discount shows as its amount). */}
+    <td style={{textAlign:'center'}}>{[
+      row.disc>0 ? (row.discType==='amt' ? thb(row.disc) : `${row.disc}%`) : '',
+      ...[row.disc2 ?? 0, row.disc3 ?? 0].map((p)=>p>0 ? `${p}%` : ''),
+    ].filter(Boolean).join(' + ')}</td>
     <td style={{textAlign:'right'}}>{row.desc?thb(lineAmt(row)):''}</td>
   </tr>
 )
@@ -463,7 +454,7 @@ const POFooter = ({data,blank=false}:{data:POData;blank?:boolean}) => {
             <div className="sum-row"><span className="sum-l">After Discount</span><span className="sum-v"><span style={v}>{thb(s.afterDisc)}</span></span></div>
             <div className="sum-row"><span className="sum-l">Value Added Tax {VAT_RATE_PCT}%</span><span className="sum-v"><span style={v}>+{thb(s.totalVat)}</span></span></div>
             {data.shippingAmt>0&&<div className="sum-row"><span className="sum-l">ค่าขนส่ง</span><span className="sum-v"><span style={v}>+{thb(data.shippingAmt)}</span></span></div>}
-            {(whtPcts.length>0?whtPcts:[0]).map(w=><div key={w} className="sum-row"><span className="sum-l">Withholding Tax {w}%</span><span className="sum-v"><span style={v}>-{thb(s.totalWht)}</span></span></div>)}
+            {data.useWht&&whtPcts.map(w=><div key={w} className="sum-row"><span className="sum-l">Withholding Tax {w}%</span><span className="sum-v"><span style={v}>-{thb(s.totalWht)}</span></span></div>)}
             <div style={{flex:1,display:'flex'}}>
               <span style={{flex:1}}/>
               <span style={{width:'28mm',borderLeft:'1px solid #000'}}/>

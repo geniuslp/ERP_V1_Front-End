@@ -42,6 +42,9 @@ export interface FinancePaymentListItem {
   receivingStatus: ReceivingStatus | null
   // Backend's can_record_payment (false while nothing has been received); absent on older responses.
   canRecordPayment?: boolean
+  // PO only: paid in advance (listed once approved, without any receipt) and its note.
+  is_advance_payment?: boolean
+  advance_payment_note?: string | null
 }
 
 export interface FinancePaymentListParams {

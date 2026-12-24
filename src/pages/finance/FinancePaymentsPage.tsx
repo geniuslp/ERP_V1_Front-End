@@ -277,12 +277,15 @@ const FinancePaymentsPage: React.FC = () => {
       key: 'receivingStatus',
       width: receivingColWidth,
       onHeaderCell: () => ({ width: receivingColWidth, onResize: handleResize(setReceivingColWidth) }),
-      render: (v: ReceivingStatus | null) => {
+      render: (v: ReceivingStatus | null, r: { is_advance_payment?: boolean; advance_payment_note?: string | null }) => {
+        const advance = r.is_advance_payment ? (
+          <Tag color="blue" title={r.advance_payment_note ?? undefined}>Advance Payment</Tag>
+        ) : null
         // null for every WO row (and any PO row the backend hasn't computed
         // this for yet) — show a dash rather than a badge.
         if (!v) return <span style={{ color: '#9ca3af' }}>—</span>
         const s = receivingStatusMap[v] ?? { color: 'default', label: v }
-        return <Tag color={s.color}>{s.label}</Tag>
+        return <><Tag color={s.color}>{s.label}</Tag>{advance}</>
       },
     }]),
     {

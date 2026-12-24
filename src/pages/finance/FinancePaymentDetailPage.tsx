@@ -521,6 +521,13 @@ const FinancePaymentDetailPage: React.FC = () => {
           )}
         </Descriptions>
 
+        {docItem?.is_advance_payment && (
+          <div style={{ marginTop: 16, padding: 16, borderRadius: 10, background: '#eff6ff', border: '1px solid #1d4ed8' }}>
+            <div style={{ color: '#1d4ed8', fontWeight: 600, marginBottom: 4 }}>Advance Payment</div>
+            <div style={{ whiteSpace: 'pre-wrap' }}>{docItem.advance_payment_note || '—'}</div>
+          </div>
+        )}
+
         <div style={{ display: 'flex', gap: 24, marginTop: 20 }}>
           <div style={{ flex: 1, padding: 16, background: '#f0fdf4', borderRadius: 10 }}>
             <div style={{ fontSize: 12, color: '#64748b', marginBottom: 4 }}>จ่ายแล้ว</div>

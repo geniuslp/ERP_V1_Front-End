@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react'
 import { useProjectOptions } from '@/hooks/useProjectOptions'
 import { storageKey } from '@/config/env'
-import {
+import { Checkbox,
   Card, Form, Select, DatePicker, Button, Space, message, Row, Col, Input, Modal, Alert, Tooltip, Popconfirm,
 } from 'antd'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -269,6 +269,9 @@ const POCreatePage: React.FC = () => {
   // VAT typed by hand (null = calculated 7%) — fixes satang rounding against the supplier's invoice
   const [vatManual, setVatManual] = useState<number | null>(null)
   const [useWht, setUseWht] = useState(false)
+  // Advance payment: AP may pay once the PO is approved, without waiting for delivery.
+  const [isAdvance, setIsAdvance] = useState(false)
+  const [advanceNote, setAdvanceNote] = useState('')
   // ส่วนลดที่ 2 checkbox — not stored on its own: on load it is on when any line has a discount2.
   const [useDisc2, setUseDisc2] = useState(false)
   const [useDisc3, setUseDisc3] = useState(false)
@@ -567,6 +570,8 @@ const POCreatePage: React.FC = () => {
         setUseVat(Boolean(raw.use_vat))
         setVatManual(raw.vat_amount_manual != null ? Number(raw.vat_amount_manual) : null)
         setUseWht(Boolean(raw.use_wht))
+        setIsAdvance(Boolean(raw.is_advance_payment))
+        setAdvanceNote(raw.advance_payment_note ?? '')
         setUseDisc2((raw.lines ?? []).some((l: any) => Number(l.discount2 ?? 0) > 0))
         setUseDisc3((raw.lines ?? []).some((l: any) => Number(l.discount3 ?? 0) > 0))
         setSpecialDisc({
@@ -1049,6 +1054,8 @@ const POCreatePage: React.FC = () => {
           use_vat: useVat,
           vat_amount_manual: useVat ? vatManual : null,
           use_wht: useWht,
+          is_advance_payment: isAdvance,
+          advance_payment_note: isAdvance ? advanceNote : '',
           special_discount_type: specialDisc.type,
           special_discount_value: specialDisc.value || 0,
           special_discount_avg: specialDisc.avg,
@@ -1717,6 +1724,29 @@ const POCreatePage: React.FC = () => {
                       <Form.Item label={<span style={labelStyle}>Ref QUO</span>} name="ref">
                         <Input />
                       </Form.Item>
+                    </Col>
+
+                    {/* Advance Payment */}
+                    <Col xs={24} style={{ paddingLeft: 130 }}>
+                      <Checkbox checked={isAdvance} onChange={(e) => setIsAdvance(e.target.checked)} disabled={isEdit && !canEdit}>
+                        <span style={{ fontWeight: 600 }}>Advance Payment</span>
+                      </Checkbox>
+                      {isAdvance && (
+                        <div style={{ marginTop: 8, padding: '12px 12px 28px', borderRadius: 10, background: '#eff6ff', border: '1px solid #1d4ed8' }}>
+                          <div style={{ color: '#1d4ed8', fontWeight: 600, fontSize: 13, marginBottom: 4 }}>ข้อมูลการจ่ายเงินล่วงหน้า</div>
+                          <div style={{ color: '#64748b', fontSize: 12, marginBottom: 8 }}>
+                            เมื่อ PO ได้รับอนุมัติ ฝ่าย AP จะเห็นใบนี้ทันที โดยไม่ต้องรอรับของ
+                          </div>
+                          <Input.TextArea
+                            rows={3}
+                            maxLength={2000}
+                            showCount
+                            value={advanceNote}
+                            onChange={(e) => setAdvanceNote(e.target.value)}
+                            disabled={isEdit && !canEdit}
+                          />
+                        </div>
+                      )}
                     </Col>
 
                   </Row>

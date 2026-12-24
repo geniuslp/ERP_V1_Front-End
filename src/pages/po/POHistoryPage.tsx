@@ -327,14 +327,14 @@ const POHistoryPage: React.FC = () => {
       render: (_v: unknown, r) => <POStatusBadges status={r.status} statusReceive={r.status_receive} orderType={r.order_type} />,
     },
     {
-      // total_amount - discount_amount = after-discount, before VAT/WHT.
+      // pre_vat_amount = after every discount (line 1/2/3 and Special), before VAT/WHT.
       // net_amount already bakes in VAT/WHT — same fix as POStatusPage, kept
       // consistent across both pages since they read the same GET /po response.
-      title: 'มูลค่า (หลังหักส่วนลด)',
+      title: 'มูลค่าสุทธิ (ก่อน VAT)',
       key: 'amount_after_discount',
       align: 'right',
       render: (_: unknown, r) =>
-        `${(r.total_amount - (r.discount_amount ?? 0)).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท`,
+        `${(r.pre_vat_amount ?? r.total_amount - (r.discount_amount ?? 0)).toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} บาท`,
     },
     {
       title: 'ผู้สร้างใบ',

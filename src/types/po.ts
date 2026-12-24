@@ -68,6 +68,7 @@ export interface POListItem {
   // column; verify the list SQL/handler actually selects this before relying
   // on it in production.
   discount_amount?: number
+  pre_vat_amount?: number
   // COUNT of po_edit_log rows for this PO — 0 if never edited-and-resent for
   // re-approval, confirmed present on GET /po (list) as of this session.
   revision_round?: number
@@ -177,6 +178,8 @@ export interface PODetail {
   // GET /po/:id, accepted on POST/PUT /po/:id and PUT /po/:id/edit-approved.
   receiver_name?: string | null
   receiver_phone?: string | null
+  is_advance_payment?: boolean
+  advance_payment_note?: string | null
   warehouse_code: string | null
   currency: string
   total_amount: number
