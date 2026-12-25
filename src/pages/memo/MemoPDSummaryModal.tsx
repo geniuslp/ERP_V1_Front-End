@@ -33,9 +33,9 @@ const shared = (docs: any[], pick: (d: any) => string | null | undefined) => {
 const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
   const groups = new Map<string, {
     memoNos: Set<string>; desc: string; qty: number; unit: string; dept: string; order: number
-    fullWeight: ByUnit; scrapPlan: ByUnit; scrapQty: ByUnit
+    scrapPlan: ByUnit; scrapQty: ByUnit
   }>()
-  const total = { fullWeight: new Map() as ByUnit, scrapPlan: new Map() as ByUnit, scrapQty: new Map() as ByUnit }
+  const total = { scrapPlan: new Map() as ByUnit, scrapQty: new Map() as ByUnit }
   docs.forEach((d) => (d.items ?? []).forEach((it: any) => {
     const key = JSON.stringify([it.mat_code || it.mat_name, it.dept_code ?? '', it.unit ?? ''])
     let g = groups.get(key)
@@ -43,7 +43,7 @@ const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
       const idx = WORK_GROUPS.findIndex((w) => w.value === it.dept_code)
       g = {
         memoNos: new Set(), desc: it.mat_name, qty: 0, unit: it.unit ?? '', dept: WORK_GROUPS[idx]?.label ?? '',
-        order: idx < 0 ? WORK_GROUPS.length : idx, fullWeight: new Map(), scrapPlan: new Map(), scrapQty: new Map(),
+        order: idx < 0 ? WORK_GROUPS.length : idx, scrapPlan: new Map(), scrapQty: new Map(),
       }
       groups.set(key, g)
     }
@@ -51,34 +51,31 @@ const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
     g.qty += Number(it.qty) || 0
     if (it.item_type !== 'SUPPORT_FITTING') {
       for (const t of [g, total]) {
-        addTo(t.fullWeight, it.full_weight, it.full_weight_unit ?? it.net_bom_unit)
-        addTo(t.scrapPlan, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.full_weight_unit ?? it.net_bom_unit)
+        addTo(t.scrapPlan, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.net_bom_unit)
         addTo(t.scrapQty, it.scrap_qty, it.scrap_qty_unit ?? it.net_bom_unit)
       }
     }
   }))
   // by-Memo layout: every picked item is its own line, in Memo order, numbered by Memo
   const memoRows: MemoPDSummaryRow[] = docs.flatMap((d, di) => {
-    const sub = { fullWeight: new Map() as ByUnit, scrapPlan: new Map() as ByUnit, scrapQty: new Map() as ByUnit }
+    const sub = { scrapPlan: new Map() as ByUnit, scrapQty: new Map() as ByUnit }
     const lines = (d.items ?? []).map((it: any) => {
-    const fw: ByUnit = new Map(), sp: ByUnit = new Map(), sq: ByUnit = new Map()
+    const sp: ByUnit = new Map(), sq: ByUnit = new Map()
     if (it.item_type !== 'SUPPORT_FITTING') {
-      addTo(fw, it.full_weight, it.full_weight_unit ?? it.net_bom_unit)
-      addTo(sp, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.full_weight_unit ?? it.net_bom_unit)
+      addTo(sp, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.net_bom_unit)
       addTo(sq, it.scrap_qty, it.scrap_qty_unit ?? it.net_bom_unit)
-      addTo(sub.fullWeight, it.full_weight, it.full_weight_unit ?? it.net_bom_unit)
-      addTo(sub.scrapPlan, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.full_weight_unit ?? it.net_bom_unit)
+      addTo(sub.scrapPlan, it.scrap_qty_plan, it.scrap_qty_plan_unit ?? it.net_bom_unit)
       addTo(sub.scrapQty, it.scrap_qty, it.scrap_qty_unit ?? it.net_bom_unit)
     }
     return {
       no: di + 1, memoNos: [d.memo_pd_no], desc: it.mat_name, qty: num(Number(it.qty) || 0), unit: it.unit ?? '',
       dept: WORK_GROUPS.find((w) => w.value === it.dept_code)?.label ?? '',
-      fullWeight: showByUnit(fw), scrapPlan: showByUnit(sp), scrapQty: showByUnit(sq),
+      scrapPlan: showByUnit(sp), scrapQty: showByUnit(sq),
     } as MemoPDSummaryRow
     })
-    // "รวม" of this Memo's weights sits on its last line, printed right after it, before the next Memo
+    // "รวม" of this Memo's quantities sits on its last line, printed right after it, before the next Memo
     if (lines.length) lines[lines.length - 1].memoTotal = {
-      fullWeight: showByUnit(sub.fullWeight), scrapPlan: showByUnit(sub.scrapPlan), scrapQty: showByUnit(sub.scrapQty),
+      scrapPlan: showByUnit(sub.scrapPlan), scrapQty: showByUnit(sub.scrapQty),
     }
     return lines
   })
@@ -86,7 +83,7 @@ const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
     .sort((a, b) => a.order - b.order) // by department; first appearance within one
     .map((g, i) => ({
       no: i + 1, memoNos: [...g.memoNos], desc: g.desc, qty: num(g.qty), unit: g.unit, dept: g.dept,
-      fullWeight: showByUnit(g.fullWeight), scrapPlan: showByUnit(g.scrapPlan), scrapQty: showByUnit(g.scrapQty),
+      scrapPlan: showByUnit(g.scrapPlan), scrapQty: showByUnit(g.scrapQty),
     }))
   const projects = new Set(docs.map((d) => (d.project_name ? `${d.project_code} — ${d.project_name}` : d.project_code)))
   return { byMemo, projects: [...projects].join(', '), memoNos: docs.map((d) => d.memo_pd_no).join(', '), rows,
@@ -99,7 +96,7 @@ const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
       createdAt: shared(docs, (d) => day(d.created_at)),
       approvedAt: shared(docs, (d) => day(d.approved_at)),
     },
-    totals: { fullWeight: showByUnit(total.fullWeight), scrapPlan: showByUnit(total.scrapPlan), scrapQty: showByUnit(total.scrapQty) },
+    totals: { scrapPlan: showByUnit(total.scrapPlan), scrapQty: showByUnit(total.scrapQty) },
   }
 }
 

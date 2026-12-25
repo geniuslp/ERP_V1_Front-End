@@ -9,7 +9,7 @@ import axios from 'axios'
 import dayjs, { type Dayjs } from 'dayjs'
 import PageHeader from '@/components/common/PageHeader'
 import PanelTabs from '@/components/common/PanelTabs'
-import MemoPDItemsTab, { type PDItem, WORK_GROUPS, calcScrapPct } from './MemoPDItemsTab'
+import MemoPDItemsTab, { type PDItem, WORK_GROUPS } from './MemoPDItemsTab'
 import MemoPrint, { type MemoData } from './MemoPrint'
 import MemoPDCheckPrint, { type MemoPDCheckData } from './MemoPDCheckPrint'
 import { useProjectOptions } from '@/hooks/useProjectOptions'
@@ -212,7 +212,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       items: items.map((r) => ({
         id: r.id, item_type: r.item_type, mat_code: r.mat_code, mat_name: r.mat_name, qty: r.qty, unit: r.unit,
         net_bom: r.net_bom ?? null, net_bom_unit: r.net_bom_unit ?? null, scrap_qty_plan: r.scrap_qty_plan ?? null, scrap_qty_plan_unit: r.scrap_qty_plan_unit ?? null,
-        full_weight: r.full_weight ?? null, full_weight_unit: r.full_weight_unit ?? null,
+        full_weight: r.full_weight ?? null, full_weight_unit: r.full_weight_unit ?? null, scrap_pct: r.scrap_pct ?? null,
         dept_code: r.dept_code ?? null, used_qty: r.used_qty ?? null, scrap_qty: r.scrap_qty ?? null, scrap_note: r.scrap_note ?? null,
       })),
     }
@@ -452,9 +452,8 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
     }
     setCheckPrintData({
       totals: sheet === 'PD' ? undefined : {
-        fullWeight: sumByUnit((r) => [r.full_weight, r.full_weight_unit ?? r.net_bom_unit]),
         netBom: sumByUnit((r) => [r.net_bom, r.net_bom_unit]),
-        scrapPlan: sumByUnit((r) => [r.scrap_qty_plan, r.scrap_qty_plan_unit ?? r.full_weight_unit ?? r.net_bom_unit]),
+        scrapPlan: sumByUnit((r) => [r.scrap_qty_plan, r.scrap_qty_plan_unit ?? r.net_bom_unit]),
         scrapActual: sumByUnit((r) => [r.scrap_qty, r.scrap_qty_unit ?? r.net_bom_unit]),
       },
       sheet,
@@ -482,11 +481,10 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           desc: r.mat_name,
           qty: num(r.qty),
           unit: r.unit,
-          fullWeight: withUnit(r.full_weight, r.full_weight_unit ?? r.net_bom_unit),
           netBom: withUnit(r.net_bom, r.net_bom_unit),
-          scrapPlan: withUnit(r.scrap_qty_plan, r.scrap_qty_plan_unit ?? r.full_weight_unit ?? r.net_bom_unit),
+          scrapPlan: withUnit(r.scrap_qty_plan, r.scrap_qty_plan_unit ?? r.net_bom_unit),
           dept: WORK_GROUPS.find((g) => g.value === r.dept_code)?.label ?? '',
-          scrapPct: metal ? `${calcScrapPct(r).toFixed(2)}%` : '',
+          scrapPct: metal ? `${(r.scrap_pct ?? 0).toFixed(2)}%` : '',
           scrapQty: withUnit(r.scrap_qty, r.scrap_qty_unit ?? r.net_bom_unit),
         }
       }),
