@@ -36,6 +36,8 @@ export interface PDItem {
   scrap_qty_unit?: string
   scrap_actual_unit?: string // unit picked next to % Scrap จริง
   scrap_note?: string
+  rejected_at?: string | null // rejected from the PR page: waits for the manager to remove it
+  reject_reason?: string | null
   received?: boolean // this row's goods are in (server-computed): its block 3 can be recorded without waiting for the other rows
 }
 
@@ -112,13 +114,15 @@ interface Props {
   items: PDItem[]
   onChange: (items: PDItem[]) => void
   readOnly?: boolean // document opened for viewing: no add / edit / delete, rows can still be opened
+  onRemoveRejected?: (item: PDItem) => void // the manager removes a rejected row
+  bomOnly?: boolean // approved document: only block 2 (Net Bom / Scrap) of the Metal rows can be changed
   deptEditable?: boolean // the approver picks แผนกที่รับผิดชอบ for each Metal row (page 3.2)
   icEditable?: boolean // the approver records Qty ที่เบิกใช้ / Scrap Qty / note per Metal row once the goods are received
 }
 
 type Mode = 'edit' | 'view'
 
-const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnly, deptEditable, icEditable }) => {
+const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnly, onRemoveRejected, bomOnly, deptEditable, icEditable }) => {
   const [form] = Form.useForm<PDItem>()
   const [modal, setModal] = useState<{ mode: Mode; key?: string } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -132,6 +136,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
   const fPct = calcScrapPctActual({ used_qty: w?.used_qty, scrap_qty: w?.scrap_qty })
   const scrapNoteLen = (w?.scrap_note ?? '').length
   const readOnly = modal?.mode === 'view'
+  const materialLocked = readOnly || !!bomOnly
 
   // "เพิ่มรายการ" appends a blank row; it is filled in with the row's แก้ไข button (the page refuses to save a blank row)
   const addRow = () => onChange([...items, {
@@ -172,7 +177,8 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
 
   const submit = async () => {
     const v = await form.validateFields()
-    const row: PDItem = { ...v, key: modal?.key ?? `pdi-${Date.now()}-${Math.random()}` }
+    // keep what the dialog has no field for (server id, received): approved rows are updated by id
+    const row: PDItem = { ...items.find((x) => x.key === modal?.key), ...v, key: modal?.key ?? `pdi-${Date.now()}-${Math.random()}` }
     if (row.item_type === 'SUPPORT_FITTING') {
       // blocks 2 and 3 do not apply: drop whatever was typed before switching the type
       METAL_ONLY_FIELDS.forEach((f) => { (row as unknown as Record<string, unknown>)[f] = undefined })
@@ -199,15 +205,21 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
       render: (_: unknown, r: PDItem) => (
         <Space size={4}>
           <Tooltip title="ดู"><Button type="text" icon={<EyeOutlined />} onClick={() => open('view', r)} /></Tooltip>
-          {!docReadOnly && <Tooltip title="แก้ไข"><Button type="text" icon={<EditOutlined />} onClick={() => open('edit', r)} /></Tooltip>}
-          {!docReadOnly && <Tooltip title="ลบ"><Button type="text" danger icon={<DeleteOutlined />} onClick={() => onChange(items.filter((x) => x.key !== r.key))} /></Tooltip>}
+          {r.rejected_at && onRemoveRejected && <Button size="small" danger onClick={() => onRemoveRejected(r)}>นำออก</Button>}
+          {!docReadOnly && (!bomOnly || isMetalRow(r)) && <Tooltip title="แก้ไข"><Button type="text" icon={<EditOutlined />} onClick={() => open('edit', r)} /></Tooltip>}
+          {!docReadOnly && !bomOnly && <Tooltip title="ลบ"><Button type="text" danger icon={<DeleteOutlined />} onClick={() => onChange(items.filter((x) => x.key !== r.key))} /></Tooltip>}
         </Space>
       ),
     },
     { title: 'No.', width: 80, align: 'center' as const, render: (_: unknown, __: PDItem, i: number) => i + 1 },
     {
       title: 'ประเภท', dataIndex: 'item_type', width: 130,
-      render: (v: PDItemType) => (v === 'SUPPORT_FITTING' ? <Tag color="purple">Support Fitting</Tag> : <Tag color="blue">Metal</Tag>),
+      render: (v: PDItemType, r: PDItem) => (
+        <Space direction="vertical" size={2}>
+          {v === 'SUPPORT_FITTING' ? <Tag color="purple">Support Fitting</Tag> : <Tag color="blue">Metal</Tag>}
+          {r.rejected_at && <Tooltip title={r.reject_reason}><Tag color="red">ถูก Reject</Tag></Tooltip>}
+        </Space>
+      ),
     },
     { title: 'MatCode', dataIndex: 'mat_code', width: 130, render: (v: string) => v || <span style={{ color: '#dc2626' }}>ยังไม่ได้กรอก</span> },
     { title: 'Description', dataIndex: 'mat_name', width: 280, ellipsis: true },
@@ -279,7 +291,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
       },
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  ], [items, docReadOnly, deptEditable, icEditable])
+  ], [items, docReadOnly, onRemoveRejected, bomOnly, deptEditable, icEditable])
 
   // every column can be dragged wider / narrower; widths are kept by column title
   const sizedColumns = columns.map((c: any) => {
@@ -320,7 +332,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
 
   return (
     <Card style={cardStyle} styles={isMobile ? { body: { padding: 10 } } : undefined}>
-      {!docReadOnly && (
+      {!docReadOnly && !bomOnly && (
         <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
           <Button type="primary" icon={<PlusOutlined />} onClick={addRow}>เพิ่มรายการ</Button>
         </div>
@@ -363,18 +375,19 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
           }}>
           {/* Metal needs blocks 2 and 3; Support Fitting does not */}
           <Form.Item name="item_type" label="ประเภทรายการ" style={{ marginBottom: 12 }}>
-            <TypeToggle />
+            <TypeToggle disabled={bomOnly ? true : undefined} />
           </Form.Item>
           {/* Step: Manual / Search */}
+          <ConfigProvider componentDisabled={materialLocked}>
           <Card size="small" style={blockStyle(BLOCK_MATERIAL)} styles={HEAD_MATERIAL} title="1. ข้อมูลวัสดุ">
             <Row gutter={12}>
               <Col xs={24} md={6}>
                 {/* same as the IC add-line dialog: the search lives on MatCode, MatName is filled from the pick */}
                 <Form.Item name="mat_code" label="MatCode" rules={[{ required: true, message: 'กรุณาเลือกวัสดุ' }]}>
-                  <Input readOnly allowClear={!readOnly} placeholder="- เลือกวัสดุ -" style={{ cursor: readOnly ? 'default' : 'pointer' }}
+                  <Input readOnly allowClear={!materialLocked} placeholder="- เลือกวัสดุ -" style={{ cursor: materialLocked ? 'default' : 'pointer' }}
                     // the icon needs its own handler: the input's onClick does not fire for clicks on the suffix
-                    suffix={<SearchOutlined style={{ color: '#2563eb', cursor: readOnly ? 'default' : 'pointer' }} onClick={() => !readOnly && setPickerOpen(true)} />}
-                    onClick={() => !readOnly && setPickerOpen(true)}
+                    suffix={<SearchOutlined style={{ color: '#2563eb', cursor: materialLocked ? 'default' : 'pointer' }} onClick={() => !materialLocked && setPickerOpen(true)} />}
+                    onClick={() => !materialLocked && setPickerOpen(true)}
                     onChange={(e) => { if (!e.target.value) form.setFieldsValue({ mat_code: '', mat_name: '' }) }} />
                 </Form.Item>
               </Col>
@@ -396,6 +409,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
               </Col>
             </Row>
           </Card>
+          </ConfigProvider>
 
           {/* Net Bom + auto calc */}
           {/* Support Fitting: block 2 stays visible but disabled */}

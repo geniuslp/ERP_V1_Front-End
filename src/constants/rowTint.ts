@@ -10,6 +10,7 @@ export const ROW_TINT_CLASS = {
   red: 'row-tint-red',
   gray: 'row-tint-gray',
   blue: 'row-tint-blue',
+  purple: 'row-tint-purple',
 } as const
 
 // Legend swatch colors — must equal the fill / left-bar colors of the matching
@@ -21,6 +22,7 @@ export const ROW_TINT_SWATCH = {
   red: { color: '#ffccc7', borderColor: '#f5222d' },
   gray: { color: '#e5e7eb', borderColor: '#8c8c8c' },
   blue: { color: '#bae0ff', borderColor: '#1677ff' },
+  purple: { color: '#efdbff', borderColor: '#722ed1' },
 } as const
 
 export type RowTintCategory = keyof typeof ROW_TINT_CLASS

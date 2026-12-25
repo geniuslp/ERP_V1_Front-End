@@ -164,13 +164,21 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
   }, [materials, selectedSubgroup])
 
   const filteredMaterials = useMemo(() => {
-    const q = search.trim().toLowerCase()
+    // same rules as the server's material search: every word, any order, spaces ignored, numbers as whole numbers
+    const kg = (t: string) => t.toLowerCase().replace(/([0-9])\s*(?:กก\.?|กิโลกรัม|กิโล|kgs?\.?)/g, '$1kg')
+    const words = kg(search).replace(/([ก-๙])([0-9])/g, '$1 $2').split(/\s+/).filter((w) => w && w !== 'ขนาด' && w !== 'size')
     return materials.filter((m) => {
       if (selectedSubgroup != null && m.mat_subgroup_id !== selectedSubgroup) return false
       if (selectedMatName && m.mat_name !== selectedMatName) return false
-      if (q) {
-        const haystack = `${m.mat_code} ${m.mat_name} ${m.spec_name ?? ''} ${m.cost_code}`.toLowerCase()
-        if (!haystack.includes(q)) return false
+      if (words.length > 0) {
+        const haystack = kg(`${m.mat_code} ${m.mat_name} ${m.spec_name ?? ''} ${m.cost_code}`)
+        const squashed = haystack.replace(/ /g, '')
+        const found = words.every((w) => {
+          if (!/^[0-9]+(\.[0-9]+)?(kg)?$/.test(w)) return squashed.includes(w)
+          const n = w.replace('.', '\\.') + (w.endsWith('kg') ? '' : '([^0-9]|$)')
+          return new RegExp(`(^|[^0-9.]|(^|[^0-9])\\.)${n}`).test(haystack) || (w.length >= 4 && m.mat_code.toLowerCase().includes(w))
+        })
+        if (!found) return false
       }
       return true
     })

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Input, Table, Button, Descriptions, Empty, Spin, Space, Tag, Tooltip, Checkbox, message } from 'antd'
+import { Input, Table, Button, Descriptions, Empty, Spin, Space, Tag, Tooltip, Checkbox, Modal, message } from 'antd'
 import {
   CloseOutlined, ArrowLeftOutlined, CheckOutlined, SearchOutlined,
   ExpandOutlined, ShrinkOutlined,
@@ -55,6 +55,7 @@ interface MemoSidebarPanelProps {
 export interface MemoPDOption {
   id: number
   memo_pd_no: string
+  rejected_count?: number // > 0: waiting for the production manager, cannot be referenced
   project_code: string
   project_name?: string | null
   job_code?: string | null
@@ -64,7 +65,7 @@ export interface MemoPDOption {
   requested_by_name?: string | null
 }
 
-export interface MemoPDLine { id: number; line_no: number; item_type: string; mat_code: string; mat_name: string; qty: number; unit: string }
+export interface MemoPDLine { id: number; line_no: number; item_type: string; mat_code: string; mat_name: string; qty: number; unit: string; rejected?: boolean; reject_reason?: string | null }
 
 const sectionTitleStyle: React.CSSProperties = {
   fontSize: 11,
@@ -131,6 +132,10 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
   const [pdLines, setPdLines] = useState<MemoPDLine[]>([])
   const [pdLinesLoading, setPdLinesLoading] = useState(false)
   const [pdTicked, setPdTicked] = useState<number[]>([])
+  // reject one item back to the production manager (Memo PD only)
+  const [rejectLine, setRejectLine] = useState<MemoPDLine | null>(null)
+  const [rejectText, setRejectText] = useState('')
+  const [rejecting, setRejecting] = useState(false)
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   const [view, setView] = useState<'list' | 'detail'>('list')
   const [size, setSize] = useState<SidebarSize>('compact')
@@ -238,7 +243,27 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
       .catch((err) => { message.error(err?.response?.data?.error || err?.message || 'โหลดรายการ Memo PD ไม่สำเร็จ'); setPdLines([]) })
       .finally(() => setPdLinesLoading(false))
   }
-  const pdSelectable = pdLines.filter((l) => l.mat_code).map((l) => l.id)
+  const submitReject = async () => {
+    if (!pdDetail || !rejectLine) return
+    if (!rejectText.trim()) { message.warning('กรุณาระบุเหตุผลที่ Reject'); return }
+    setRejecting(true)
+    try {
+      const res = await axios.put(`${BASE_URL}/memo-pd/${pdDetail.id}/items/${rejectLine.id}/reject`, { reason: rejectText.trim() },
+        { headers: { Authorization: `Bearer ${accessToken}` } })
+      message.success(res.data?.message ?? 'Reject รายการเรียบร้อย')
+      setPdLines((prev) => prev.map((l) => (l.id === rejectLine.id ? { ...l, rejected: true, reject_reason: rejectText.trim() } : l)))
+      setPdTicked([])
+      setPds((prev) => prev.map((p) => (p.id === pdDetail.id ? { ...p, rejected_count: (p.rejected_count ?? 0) + 1 } : p)))
+      setRejectLine(null)
+    } catch (err: any) {
+      message.error(err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Reject ไม่สำเร็จ')
+    } finally {
+      setRejecting(false)
+    }
+  }
+  // one rejected item holds the whole document until the production manager removes it
+  const pdBlocked = pdLines.some((l) => l.rejected)
+  const pdSelectable = pdBlocked ? [] : pdLines.filter((l) => l.mat_code).map((l) => l.id)
   const pdAllTicked = pdSelectable.length > 0 && pdSelectable.every((id) => pdTicked.includes(id))
   const handlePdApply = () => {
     if (!pdDetail || !onSelectPD) return
@@ -439,6 +464,9 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
                         </span>
                       </div>
                       <div style={{ fontSize: 11, color: '#16a34a', marginTop: 2 }}>{pd.item_count ?? 0} items</div>
+                      {(pd.rejected_count ?? 0) > 0 && (
+                        <Tag color="orange" style={{ marginTop: 4 }}>รอผู้จัดการพิจารณา Reject ({pd.rejected_count})</Tag>
+                      )}
                     </div>
                   )
                 })
@@ -658,6 +686,11 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
             )}
             <div style={{ borderTop: '0.5px solid #dbeafe', margin: '4px 0 12px' }} />
             <div style={{ ...sectionTitleStyle, marginBottom: 8 }}>Line Items</div>
+            {pdBlocked && (
+              <div style={{ background: '#fffbeb', border: '1px solid #fde68a', color: '#b45309', borderRadius: 8, padding: 10, fontSize: 12, marginBottom: 12 }}>
+                รอผู้จัดการฝ่ายผลิตพิจารณารายการที่ถูก Reject — ยังอ้างอิง Memo PD ใบนี้ไม่ได้
+              </div>
+            )}
             <div style={{ fontSize: 12, color: '#6b7280', marginBottom: 6 }}>Selected {pdTicked.length} of {pdLines.length}</div>
             <Table
               dataSource={pdLines}
@@ -674,11 +707,18 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
                     <div style={{ color: r.mat_code ? undefined : '#9ca3af' }}>
                       <div>{r.mat_name || r.mat_code}</div>
                       {!r.mat_code && <Tag color="default" style={{ margin: '2px 0 0', fontSize: 11, color: '#374151' }}>ไม่มีรหัสวัสดุ</Tag>}
+                      {r.rejected && <div style={{ fontSize: 11, color: '#dc2626' }}>ถูก Reject: {r.reject_reason}</div>}
                     </div>
                   ),
                 },
                 { title: 'Qty', dataIndex: 'qty', key: 'qty', width: 52, align: 'right' as const, render: (v: number) => (v ?? 0).toLocaleString('th-TH') },
                 { title: 'Unit', dataIndex: 'unit', key: 'unit', width: 52 },
+                {
+                  title: '', key: 'reject', width: 68, align: 'center' as const,
+                  render: (_: unknown, r: MemoPDLine) => (r.rejected ? null : (
+                    <Button size="small" danger type="link" onClick={() => { setRejectText(''); setRejectLine(r) }}>Reject</Button>
+                  )),
+                },
               ]}
               rowSelection={{
                 selectedRowKeys: pdTicked,
@@ -691,7 +731,7 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
                     onChange={(e) => setPdTicked(e.target.checked ? pdSelectable : [])}
                   />
                 ),
-                getCheckboxProps: (l: MemoPDLine) => ({ disabled: !l.mat_code }),
+                getCheckboxProps: (l: MemoPDLine) => ({ disabled: !l.mat_code || pdBlocked }),
                 onSelect: (l: MemoPDLine, selected: boolean) => setPdTicked((prev) => (selected ? [...prev, l.id] : prev.filter((id) => id !== l.id))),
               }}
             />
@@ -707,6 +747,13 @@ const MemoSidebarPanel: React.FC<MemoSidebarPanelProps> = ({
             </Button>
           </div>
         </div>
+        <Modal
+          open={rejectLine !== null} zIndex={2000} title="Reject รายการกลับไปหาผู้จัดการฝ่ายผลิต" okText="ยืนยัน Reject" cancelText="ยกเลิก"
+          okButtonProps={{ danger: true }} confirmLoading={rejecting} onCancel={() => setRejectLine(null)} onOk={submitReject}
+        >
+          <div style={{ marginBottom: 8 }}>{rejectLine?.mat_name}</div>
+          <Input.TextArea rows={3} maxLength={500} showCount value={rejectText} onChange={(e) => setRejectText(e.target.value)} placeholder="ระบุเหตุผล (จำเป็น)" />
+        </Modal>
 
       </div>
     </div>

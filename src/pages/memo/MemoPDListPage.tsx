@@ -14,6 +14,7 @@ import RowTintLegend from '@/components/common/RowTintLegend'
 import { ROW_TINT_CLASS, ROW_TINT_SWATCH } from '@/constants/rowTint'
 import { useAppSelector } from '@/store'
 import MemoPDSummaryModal from './MemoPDSummaryModal'
+import { WORK_GROUPS } from './MemoPDItemsTab'
 
 // Memo > 2. ตรวจสอบสถานะ > 2.2 (Production) — menu MENU_MEMO_PD_LIST, API GET/DELETE /memo-pd (+ GET/PUT /memo-pd/:id).
 // Modelled on MemoListPage (same filters, resizable columns, scroll, pagination). First column = จัดการ (ดู / แก้ไข / ลบ), then No.
@@ -37,11 +38,15 @@ interface Row {
   approved_at: string | null
   remark: string | null
   can_edit: boolean
+  can_edit_items: boolean
+  can_edit_bom: boolean
+  rejected_items: number
   can_delete: boolean
 }
 
 const STATUS_LABEL: Record<string, { text: string; color: string }> = {
   DRAFT: { text: 'ร่าง', color: 'default' },
+  PENDING_DETAIL: { text: 'รอ Section Head กรอก', color: 'purple' },
   PENDING_APPROVAL: { text: 'รออนุมัติ', color: 'orange' },
   APPROVED: { text: 'อนุมัติแล้ว', color: 'green' },
   REJECTED: { text: 'ถูกปฏิเสธ', color: 'red' },
@@ -52,6 +57,7 @@ const STATUS_LABEL: Record<string, { text: string; color: string }> = {
 // orange, everything recorded green, rejected red. `progress` comes from GET /memo-pd for APPROVED rows.
 const PROGRESS_TINT = { APPROVED: ROW_TINT_CLASS.blue, RECEIVED: ROW_TINT_CLASS.orange, DONE: ROW_TINT_CLASS.green }
 const rowTint = (r: Row): string => {
+  if (r.status === 'PENDING_DETAIL') return ROW_TINT_CLASS.purple
   if (r.status === 'PENDING_APPROVAL') return ROW_TINT_CLASS.gray
   if (r.status === 'REJECTED') return ROW_TINT_CLASS.red
   if (r.status === 'APPROVED') return PROGRESS_TINT[r.progress ?? 'APPROVED']
@@ -86,7 +92,7 @@ const ResizableTitle: React.FC<ResizableTitleProps> = (props) => {
   )
 }
 
-const DEFAULT_WIDTHS = { actions: 130, no: 190, project: 240, job: 100, remark: 220, created: 150, by: 150, approver: 150, approvedAt: 150, status: 120 }
+const DEFAULT_WIDTHS = { actions: 120, no: 160, project: 260, job: 80, remark: 200, created: 120, by: 140, approver: 140, approvedAt: 130, status: 180 }
 type WidthKey = keyof typeof DEFAULT_WIDTHS
 
 const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
@@ -155,7 +161,7 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
       render: (_: unknown, r: Row) => (
         <Space>
           <Tooltip title="ดู"><Button size="small" icon={<EyeOutlined />} onClick={() => navigate(openUrl(r.id))} /></Tooltip>
-          {!approval && r.can_edit && <Tooltip title="แก้ไข"><Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/memo-pd/${r.id}/edit`)} /></Tooltip>}
+          {!approval && (r.can_edit || r.can_edit_items || r.can_edit_bom) && <Tooltip title="แก้ไข"><Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/memo-pd/${r.id}/edit`)} /></Tooltip>}
           {!approval && r.can_delete && (
             <Popconfirm title="ยืนยันการลบใบบันทึก Memo PD นี้?" okText="ลบ" cancelText="ยกเลิก" onConfirm={() => handleDelete(r.id)}>
               <Tooltip title="ลบ"><Button size="small" danger icon={<DeleteOutlined />} /></Tooltip>
@@ -181,7 +187,10 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
     { title: 'Approve Date', dataIndex: 'approved_at', key: 'approved_at', ...rz('approvedAt'), render: (v: string | null) => <DateTimeText value={v} /> },
     {
       title: 'สถานะ', dataIndex: 'status', key: 'status', ...rz('status'),
-      render: (v: string) => { const s = STATUS_LABEL[v] ?? { text: v, color: 'default' }; return <Tag color={s.color}>{s.text}</Tag> },
+      render: (v: string, r: Row) => {
+        const s = STATUS_LABEL[v] ?? { text: v, color: 'default' }
+        return <Space direction="vertical" size={2}><Tag color={s.color}>{s.text}</Tag>{r.rejected_items > 0 && <Tag color="red">ถูก Reject {r.rejected_items} รายการ</Tag>}</Space>
+      },
     },
   ]
 
@@ -214,6 +223,7 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
           <RowTintLegend
             items={[
               { color: '#ffffff', borderColor: '#d9d9d9', label: 'ร่าง' },
+              { ...ROW_TINT_SWATCH.purple, label: 'ผู้จัดการส่งแล้ว รอ Section Head กรอก' },
               { ...ROW_TINT_SWATCH.gray, label: 'รออนุมัติ' },
               { ...ROW_TINT_SWATCH.blue, label: 'อนุมัติแล้ว' },
               { ...ROW_TINT_SWATCH.orange, label: 'IC รับของครบแล้ว' },
@@ -232,13 +242,117 @@ const MemoPDListPage: React.FC<{ approval?: boolean }> = ({ approval }) => {
             dataSource={rows}
             rowClassName={(r: Row) => (approval ? '' : rowTint(r))}
             size="small"
-            scroll={{ x: 1650 }}
+            scroll={{ x: 1530 }}
             pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 10, showSizeChanger: true, showTotal: (total: number) => `ทั้งหมด ${total} รายการ` }}
             locale={{ emptyText: 'ไม่พบข้อมูลใบบันทึกขอซื้อ (Memo PD)' }}
           />
         </TableScrollEnd>
       </Card>
       {!approval && <MemoPDSummaryModal open={summaryOpen} onClose={() => setSummaryOpen(false)} />}
+    </div>
+  )
+}
+
+// Memo > Product Status (menu MENU_MEMO_PD_STATUS, GET /memo-pd/product-status): production progress per Memo PD.
+interface StatusRow {
+  id: number
+  memo_pd_no: string
+  project_code: string
+  project_name: string | null
+  job_ref: string | null
+  requester: string | null
+  dept_codes: string[]
+  created_date: string
+  start_date: string | null
+  due_date: string | null
+  finished_date: string | null
+  remark: string | null
+}
+
+const STATUS_WIDTHS = { project: 160, jobNo: 140, requester: 170, dept: 200, created: 130, start: 120, due: 120, finished: 120, days: 110, rev: 100, remark: 240 }
+
+export const ProductStatusPage: React.FC = () => {
+  const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
+  const [rows, setRows] = useState<StatusRow[]>([])
+  const [loading, setLoading] = useState(false)
+  const [search, setSearch] = useState('')
+  const [widths, setWidths] = useState(STATUS_WIDTHS)
+
+  const fetchData = useCallback(async () => {
+    if (!accessToken) return
+    setLoading(true)
+    try {
+      const res = await axios.get(`${BASE_URL}/memo-pd/product-status`, { headers: { Authorization: `Bearer ${accessToken}` } })
+      setRows(res.data?.data ?? [])
+    } catch (err: any) {
+      message.error(err?.response?.data?.error || err?.response?.data?.message || 'โหลดข้อมูล Product Status ไม่สำเร็จ')
+    } finally {
+      setLoading(false)
+    }
+  }, [accessToken])
+
+  useEffect(() => { fetchData() }, [fetchData])
+
+  const q = search.trim().toLowerCase()
+  const shown = q
+    ? rows.filter((r) => [r.project_code, r.project_name, r.job_ref, r.requester, r.memo_pd_no, r.remark].join(' ').toLowerCase().includes(q))
+    : rows
+
+  const rz = (key: keyof typeof STATUS_WIDTHS) => ({
+    width: widths[key],
+    onHeaderCell: () => ({
+      width: widths[key],
+      onResize: (_e: React.SyntheticEvent, d: ResizeCallbackData) => setWidths((w) => ({ ...w, [key]: d.size.width })),
+    }),
+  })
+  const text = (v: string | null) => v || <span style={{ color: '#9ca3af' }}>—</span>
+  const date = (v: string | null) => (v ? dayjs(v).format('DD/MM/YYYY') : text(null))
+
+  const columns = [
+    { title: 'รหัสโครงการ', dataIndex: 'project_code', key: 'project_code', ...rz('project') },
+    { title: 'Job No', dataIndex: 'job_ref', key: 'job_ref', ...rz('jobNo'), render: text },
+    { title: 'ผู้ขอผลิต', dataIndex: 'requester', key: 'requester', ...rz('requester'), render: text },
+    {
+      title: 'แผนก', dataIndex: 'dept_codes', key: 'dept_codes', ...rz('dept'),
+      render: (v: string[]) => text(v.map((c) => WORK_GROUPS.find((w) => w.value === c)?.label ?? c).join(', ')),
+    },
+    { title: 'วันที่สร้างเอกสาร', dataIndex: 'created_date', key: 'created_date', ...rz('created'), render: date },
+    { title: 'วันที่เริ่ม', dataIndex: 'start_date', key: 'start_date', ...rz('start'), render: date },
+    { title: 'กำหนดเสร็จ', dataIndex: 'due_date', key: 'due_date', ...rz('due'), render: date },
+    { title: 'วันที่เสร็จ', dataIndex: 'finished_date', key: 'finished_date', ...rz('finished'), render: date },
+    {
+      title: 'จำนวนวัน', key: 'days', align: 'right' as const, ...rz('days'),
+      render: (_: unknown, r: StatusRow) => (r.start_date && r.finished_date ? dayjs(r.finished_date).diff(dayjs(r.start_date), 'day') : text(null)),
+    },
+    // revision number: not decided yet (waiting on whether Memo PD edits get a #R number)
+    { title: 'MemoRev', key: 'rev', ...rz('rev'), render: () => text(null) },
+    { title: 'หมายเหตุ', dataIndex: 'remark', key: 'remark', ellipsis: true, ...rz('remark'), render: text },
+  ]
+
+  return (
+    <div>
+      <PageHeader title="Product Status" subtitle="สถานะงานผลิตตามใบบันทึกขอซื้อ (Memo PD)"
+        breadcrumbs={[{ title: 'หน้าหลัก' }, { title: 'ใบบันทึกขอซื้อ (Memo)' }, { title: 'Product Status' }]} />
+      <Card style={cardStyle}>
+        <Space style={{ flexWrap: 'wrap', marginBottom: 16 }}>
+          <Input allowClear prefix={<SearchOutlined />} placeholder="ค้นหารหัสโครงการ / Job No / ผู้ขอผลิต" value={search}
+            onChange={(e) => setSearch(e.target.value)} style={{ width: 320 }} />
+          <Button icon={<ReloadOutlined />} onClick={fetchData}>โหลดใหม่</Button>
+        </Space>
+        <TableScrollEnd>
+          <ResponsiveTable
+            rowKey="id"
+            loading={loading}
+            columns={columns}
+            components={{ header: { cell: ResizableTitle } }}
+            dataSource={shown}
+            size="small"
+            scroll={{ x: 1600 }}
+            pagination={{ pageSizeOptions: ['10', '20', '50'], defaultPageSize: 20, showSizeChanger: true, showTotal: (total: number) => `ทั้งหมด ${total} รายการ` }}
+            locale={{ emptyText: 'ไม่พบข้อมูล' }}
+          />
+        </TableScrollEnd>
+      </Card>
     </div>
   )
 }
