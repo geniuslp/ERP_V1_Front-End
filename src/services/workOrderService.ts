@@ -35,6 +35,8 @@ export const workOrderService = {
       headers: authHeader(token),
       params: {
         wo_no: params.wo_no || undefined,
+        project: params.project || undefined,
+        job_code: params.job_code || undefined,
         employer_name: params.employer_name || undefined,
         supplier: params.supplier || undefined,
         status: params.status || undefined,

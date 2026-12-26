@@ -97,7 +97,15 @@ export interface WOListItem {
   status: WOStatus
   // How many times this WO was edited-and-resent after approval; 0/undefined = original.
   revision_round?: number
-  created_by_name?: string
+  project_code?: string | null
+  project_name?: string | null
+  project_name_text?: string | null
+  project_scope_text?: string | null
+  work_system?: string[] | null
+  duration_days?: number | null
+  approved_at?: string | null
+  approved_by_name?: string | null
+  created_by_name?: string | null
   created_at: string
   updated_at: string
 }
@@ -242,6 +250,8 @@ export interface WOPaymentConditions {
 
 export interface WOListParams {
   wo_no?: string
+  project?: string
+  job_code?: string
   employer_name?: string
   supplier?: string
   status?: string

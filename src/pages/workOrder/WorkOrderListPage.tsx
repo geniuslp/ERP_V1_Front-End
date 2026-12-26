@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { Card, Table, Input, Select, DatePicker, Button, Space, message } from 'antd'
+import { Card, Table, Input, Select, AutoComplete, Button, Space, message } from 'antd'
 import { PlusOutlined, SearchOutlined, ReloadOutlined, EyeOutlined, EditOutlined } from '@ant-design/icons'
-import dayjs, { Dayjs } from 'dayjs'
+import dayjs from 'dayjs'
 import { useNavigate } from 'react-router-dom'
 import type { ColumnsType } from 'antd/es/table'
 import PageHeader from '@/components/common/PageHeader'
@@ -12,7 +12,11 @@ import WOStatusBadge from '@/components/workOrder/WOStatusBadge'
 import { formatPoNoWithRevision } from '@/utils/poNo'
 import WorkOrderPrintTrigger from '@/components/workOrder/WorkOrderPrintTrigger'
 import WOEditApprovedButton from '@/components/workOrder/WOEditApprovedButton'
-import type { WOListItem } from '@/types/workOrder'
+import { formatWOProject, type WOListItem } from '@/types/workOrder'
+import { useProjectOptions } from '@/hooks/useProjectOptions'
+import { useJobTypes } from '@/hooks/useJobTypeNames'
+import { isWorkOrderSystemCode } from '@/constants/jobTypes'
+import { formatMoney } from '@/utils/formatMoney'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
 
 const MENU_CODE = 'MENU_WO_CREATE'
@@ -22,6 +26,8 @@ const cardStyle: React.CSSProperties = {
   border: 'none',
   boxShadow: '0 2px 12px rgba(15,45,94,0.08)',
 }
+
+const formatDate = (v?: string | null) => (v ? dayjs(v).format('DD/MM/YYYY') : '—')
 
 const statusOptions = [
   { value: '', label: 'ทุกสถานะ' },
@@ -44,21 +50,31 @@ const WorkOrderListPage: React.FC = () => {
   const [total, setTotal] = useState(0)
 
   const [woNo, setWoNo] = useState('')
-  const [employerName, setEmployerName] = useState('')
+  const [project, setProject] = useState('')
+  const [jobCode, setJobCode] = useState('')
   const [supplier, setSupplier] = useState('')
   const [status, setStatus] = useState('')
-  const [dateRange, setDateRange] = useState<[Dayjs, Dayjs] | null>(null)
+  // Closed / inactive projects are listed too: old WOs belong to them. Scope 'related' matches what the list itself shows.
+  const { options: projects, loading: projectsLoading } = useProjectOptions({ scope: 'related', include_closed: true, include_inactive: true })
+  // The value is "code name" (what GET /work-order?project= matches), so picking and typing go through the same filter.
+  const projectOptions = projects.map((p) => ({ value: [p.value, p.name].filter(Boolean).join(' ') }))
+  const jobTypes = useJobTypes()
+  const jobOptions = [
+    { value: '', label: 'ทุก Job' },
+    ...jobTypes
+      .filter((j) => isWorkOrderSystemCode(j.job_code))
+      .map((j) => ({ value: j.job_code, label: `${j.job_code} - ${j.job_name}` })),
+  ]
 
   const fetchList = async (nextPage = page) => {
     setLoading(true)
     try {
       const result = await workOrderService.list(accessToken, {
         wo_no: woNo || undefined,
-        employer_name: employerName || undefined,
+        project: project || undefined,
+        job_code: jobCode || undefined,
         supplier: supplier || undefined,
         status: status || undefined,
-        date_from: dateRange ? dateRange[0].format('YYYY-MM-DD') : undefined,
-        date_to: dateRange ? dateRange[1].format('YYYY-MM-DD') : undefined,
         page: nextPage,
         page_size: pageSize,
       })
@@ -76,11 +92,16 @@ const WorkOrderListPage: React.FC = () => {
 
   const handleReset = () => {
     setWoNo('')
-    setEmployerName('')
+    setProject('')
+    setJobCode('')
     setSupplier('')
     setStatus('')
-    setDateRange(null)
-    fetchList(1)
+    // The state above is not applied yet here, so request the unfiltered list directly.
+    setLoading(true)
+    workOrderService.list(accessToken, { page: 1, page_size: pageSize })
+      .then((r) => { setData(r.items); setTotal(r.total); setPage(1) })
+      .catch((err) => message.error(err?.response?.data?.message || err?.message || 'โหลดข้อมูลไม่สำเร็จ'))
+      .finally(() => setLoading(false))
   }
 
   const columns: ColumnsType<WOListItem> = [
@@ -88,36 +109,40 @@ const WorkOrderListPage: React.FC = () => {
       title: 'เลขที่ WO',
       dataIndex: 'wo_no',
       key: 'wo_no',
+      width: 170,
       render: (v: string, r) => (
         <a style={{ color: '#2563eb', fontWeight: 600 }} onClick={() => navigate(`/work-order/${r.id}`)}>
           {formatPoNoWithRevision(v, r.revision_round)}
         </a>
       ),
     },
+    { title: 'โครงการ', key: 'project', width: 260, render: (_: unknown, r) => formatWOProject(r) || '—' },
+    { title: 'Job', key: 'job', width: 100, render: (_: unknown, r) => r.work_system?.join(', ') || '—' },
+    { title: 'ผู้รับเหมา', dataIndex: 'supplier_name', key: 'supplier_name', width: 260, render: (v?: string) => v || '—' },
     {
-      title: 'วันที่',
-      dataIndex: 'wo_date',
-      key: 'wo_date',
-      render: (v: string) => (v ? dayjs(v).format('DD/MM/YYYY') : '—'),
-    },
-    { title: 'ผู้ว่าจ้าง', dataIndex: 'employer_name', key: 'employer_name' },
-    { title: 'ผู้รับจ้าง', dataIndex: 'supplier_name', key: 'supplier_name', render: (v?: string) => v || '—' },
-    {
-      title: 'มูลค่าสัญญา',
+      title: 'มูลค่า (Ex. VAT)',
       dataIndex: 'contract_amount',
       key: 'contract_amount',
+      width: 150,
       align: 'right',
-      render: (v: number) => (v ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 }),
+      render: (v: number) => formatMoney(v),
     },
+    { title: 'ระยะเวลา (วัน)', dataIndex: 'duration_days', key: 'duration_days', width: 120, align: 'right', render: (v?: number) => v || '—' },
+    { title: 'Edit Date', dataIndex: 'updated_at', key: 'updated_at', width: 110, render: formatDate },
+    { title: 'Created By', dataIndex: 'created_by_name', key: 'created_by_name', width: 150, render: (v?: string) => v || '—' },
+    { title: 'App Date', dataIndex: 'approved_at', key: 'approved_at', width: 110, render: formatDate },
+    { title: 'Approved By', dataIndex: 'approved_by_name', key: 'approved_by_name', width: 150, render: (v?: string) => v || '—' },
     {
-      title: 'สถานะ',
+      title: 'Status',
       dataIndex: 'status',
       key: 'status',
+      width: 130,
       render: (s: WOListItem['status']) => <WOStatusBadge status={s} />,
     },
     {
       title: '',
       key: 'action',
+      width: 290,
       render: (_: unknown, r: WOListItem) => (
         <Space>
           <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/work-order/${r.id}`)}>
@@ -167,16 +192,27 @@ const WorkOrderListPage: React.FC = () => {
             style={{ width: 160 }}
             allowClear
           />
-          <Input
-            placeholder="ผู้ว่าจ้าง"
-            value={employerName}
-            onChange={(e) => setEmployerName(e.target.value)}
-            onPressEnter={() => fetchList(1)}
-            style={{ width: 160 }}
+          <AutoComplete
+            value={project}
+            onChange={(v) => setProject(v ?? '')}
+            options={projectOptions}
+            filterOption={(input, option) => String(option?.value ?? '').toLowerCase().includes(input.trim().toLowerCase())}
+            defaultActiveFirstOption={false}
+            popupMatchSelectWidth={420}
+            notFoundContent={projectsLoading ? 'กำลังโหลด…' : null}
+            style={{ width: 260 }}
             allowClear
+          >
+            <Input placeholder="โครงการ (เลือกหรือพิมพ์)" onPressEnter={() => fetchList(1)} />
+          </AutoComplete>
+          <Select
+            value={jobCode}
+            onChange={setJobCode}
+            style={{ width: 200 }}
+            options={jobOptions}
           />
           <Input
-            placeholder="ผู้รับจ้าง"
+            placeholder="ผู้รับเหมา"
             value={supplier}
             onChange={(e) => setSupplier(e.target.value)}
             onPressEnter={() => fetchList(1)}
@@ -189,11 +225,6 @@ const WorkOrderListPage: React.FC = () => {
             style={{ width: 160 }}
             options={statusOptions}
           />
-          <DatePicker.RangePicker
-            value={dateRange}
-            onChange={(val) => setDateRange(val as [Dayjs, Dayjs] | null)}
-            format="DD/MM/YYYY"
-          />
           <Button type="primary" icon={<SearchOutlined />} onClick={() => fetchList(1)}>ค้นหา</Button>
           <Button icon={<ReloadOutlined />} onClick={handleReset}>ล้างตัวกรอง</Button>
         </Space>
@@ -202,6 +233,7 @@ const WorkOrderListPage: React.FC = () => {
           rowKey="id"
           loading={loading}
           columns={columns}
+          scroll={{ x: 2150 }}
           dataSource={data}
           pagination={{
             current: page,

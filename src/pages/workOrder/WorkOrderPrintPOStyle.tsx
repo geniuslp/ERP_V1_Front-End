@@ -149,9 +149,6 @@ function calcSummary(data:WOPOData) {
 const MM_TO_PX = 96/25.4
 const PAGE_H_MM = 275
 const BOTTOM_BUFFER_MM = 8
-// The last page's table has a little more padding per row than the measuring table.
-const SPACED_ROW_EXTRA_MM = 1.6
-
 const CSS = `
   .wo-po-portal { font-family:'Cordia New','Sarabun',sans-serif; color:#000; background:#fff;
     position:fixed; top:-9999px; left:-9999px; visibility:hidden; }
@@ -180,7 +177,6 @@ const CSS = `
   .po-tbl th:last-child,.po-tbl-inner th:last-child{border-right:none;}
   .po-tbl td,.po-tbl-inner td{font-family:'Cordia New',sans-serif;font-size:12pt;padding:6px 5px;vertical-align:top;border:none;border-right:1px solid #000;overflow:hidden;line-height:1.2;}
   .po-tbl td:last-child,.po-tbl-inner td:last-child{border-right:none;}
-  .po-tbl-spaced td{padding-top:9px;padding-bottom:9px;}
   .po-tbl tbody.stretch,.po-tbl-inner tbody.stretch{height:100%;}
   .po-tbl tbody.stretch tr,.po-tbl-inner tbody.stretch tr{height:1%;}
 
@@ -315,8 +311,11 @@ const ItemRow = ({row,rowRef}:{row:WOPOItem;rowRef?:React.Ref<HTMLTableRowElemen
   </tr>
 )
 
-const POFooter = ({data}:{data:WOPOData}) => {
+// blank = the footer frame printed on every page except the last (same as the PO print): same boxes, labels, signatures
+// and height, with the money values hidden — they are printed on the last page only.
+const POFooter = ({data,blank=false}:{data:WOPOData;blank?:boolean}) => {
   const s = calcSummary(data)
+  const hide: React.CSSProperties|undefined = blank ? {visibility:'hidden'} : undefined
   const vatPcts = [...new Set(data.items.filter(i=>i.vatPct>0).map(i=>i.vatPct))]
   const whtPcts = [...new Set(data.items.filter(i=>i.whtPct>0).map(i=>i.whtPct))]
   return (
@@ -326,12 +325,12 @@ const POFooter = ({data}:{data:WOPOData}) => {
           {/* The "หมายเหตุ / Remark" block (and the line between it and the totals) is not printed on the WO form. */}
           <div style={{flex:1}} />
           <div style={{width:'69.50mm',display:'flex',flexDirection:'column',fontSize:'12pt',fontFamily:"'Cordia New',sans-serif"}}>
-            <div className="sum-row"><span className="sum-l">Subtotal</span><span className="sum-v">{thb(s.subtotal)}</span></div>
-            <div className="sum-row"><span className="sum-l">Special Discount</span><span className="sum-v">-{thb(s.disc)}</span></div>
-            <div className="sum-row"><span className="sum-l">After Discount</span><span className="sum-v">{thb(s.afterDisc)}</span></div>
-            {(vatPcts.length>0?vatPcts:[0]).map(v=><div key={v} className="sum-row"><span className="sum-l">Value Added Tax {v}%</span><span className="sum-v">+{thb(s.totalVat)}</span></div>)}
-            {data.shippingAmt>0&&<div className="sum-row"><span className="sum-l">ค่าขนส่ง</span><span className="sum-v">+{thb(data.shippingAmt)}</span></div>}
-            {(whtPcts.length>0?whtPcts:[0]).map(w=><div key={w} className="sum-row"><span className="sum-l">Withholding Tax {w}%</span><span className="sum-v">-{thb(s.totalWht)}</span></div>)}
+            <div className="sum-row"><span className="sum-l">Subtotal</span><span className="sum-v"><span style={hide}>{thb(s.subtotal)}</span></span></div>
+            <div className="sum-row"><span className="sum-l">Special Discount</span><span className="sum-v"><span style={hide}>-{thb(s.disc)}</span></span></div>
+            <div className="sum-row"><span className="sum-l">After Discount</span><span className="sum-v"><span style={hide}>{thb(s.afterDisc)}</span></span></div>
+            {(vatPcts.length>0?vatPcts:[0]).map(v=><div key={v} className="sum-row"><span className="sum-l">Value Added Tax {v}%</span><span className="sum-v"><span style={hide}>+{thb(s.totalVat)}</span></span></div>)}
+            {data.shippingAmt>0&&<div className="sum-row"><span className="sum-l">ค่าขนส่ง</span><span className="sum-v"><span style={hide}>+{thb(data.shippingAmt)}</span></span></div>}
+            {(whtPcts.length>0?whtPcts:[0]).map(w=><div key={w} className="sum-row"><span className="sum-l">Withholding Tax {w}%</span><span className="sum-v"><span style={hide}>-{thb(s.totalWht)}</span></span></div>)}
             <div style={{flex:1,display:'flex'}}>
               <span style={{flex:1}}/>
               <span style={{width:'28mm'}}/>
@@ -340,12 +339,12 @@ const POFooter = ({data}:{data:WOPOData}) => {
         </div>
         <div style={{display:'flex'}}>
           <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',padding:'6px 8px',fontSize:'12pt',fontWeight:600,fontFamily:"'Cordia New',sans-serif"}}>
-            ( {thaiBahtText(s.netPay)} ){/* the Net Amount shown on the right, i.e. after withholding tax (grand is before it) */}
+            <span style={hide}>( {thaiBahtText(s.netPay)} )</span>{/* the Net Amount shown on the right, i.e. after withholding tax (grand is before it) */}
           </div>
           <div style={{width:'69.50mm',display:'flex',alignItems:'center',fontSize:'12pt',fontFamily:"'Cordia New',sans-serif"}}>
             <div className="sum-row" style={{width:'100%'}}>
               <span className="sum-l" style={{color:NAVY,fontWeight:700}}>Net Amount</span>
-              <span className="sum-v" style={{color:NAVY,fontWeight:700,borderLeft:'none'}}>{thb(s.netPay)}</span>
+              <span className="sum-v" style={{color:NAVY,fontWeight:700,borderLeft:'none'}}><span style={hide}>{thb(s.netPay)}</span></span>
             </div>
           </div>
         </div>
@@ -433,17 +432,12 @@ const WorkOrderPrintPOStyle: React.FC<Props> = ({ data: rawData, onReady }) => {
     const tMm = px2mm(refThead.current.getBoundingClientRect().height)
     const avail = PAGE_H_MM - BOTTOM_BUFFER_MM - (hMm + iMm + tMm)
     // Every row is measured as it really renders (a long name or a multi-line remark makes a row taller), so a page
-    // never overflows and the footer is always on the last page, at its bottom.
+    // never overflows. Every page carries the footer frame, so every page leaves room for it (same as the PO print).
     const rowEls = data.items.map((_, i) => refRows.current[i])
     if (rowEls.some((el) => !el)) return
     const heights = rowEls.map((el) => px2mm(el!.getBoundingClientRect().height))
-    // The last page's rows use the "spaced" table (a little more padding per row): re-check with that extra.
-    // inOrder (same as the PR print): each page is filled top-down; the footer only pulls ONE trailing row to the last page.
-    let idxPages = paginateRows(heights, avail, fMm, true)
-    const lastIds = idxPages[idxPages.length - 1]
-    if (lastIds.reduce((a, i) => a + heights[i] + SPACED_ROW_EXTRA_MM, 0) + fMm > avail) {
-      idxPages = paginateRows(heights.map((h) => h + SPACED_ROW_EXTRA_MM), avail, fMm, true)
-    }
+    // Rows keep their order and a page that is full continues on the next one.
+    const idxPages = paginateRows(heights, avail - fMm, 0, true)
     const result: WOPOItem[][] = idxPages.map((ids) => ids.map((i) => data.items[i]))
     // Zero items would otherwise leave `result` empty (blank print): always emit at least one page.
     if (result.length === 0) result.push([])
@@ -483,30 +477,16 @@ const WorkOrderPrintPOStyle: React.FC<Props> = ({ data: rawData, onReady }) => {
             {data.status === 'DRAFT' && <div className="po-watermark">DRAFT</div>}
             <POHeader data={data} pageNum={pageIdx+1} totalPages={totalPages}/>
             <POInfoBox data={data}/>
-            {isLast?(
-              <>
-                <div style={{flex:1,display:'flex',flexDirection:'column'}}>
-                  <table className="po-tbl-inner po-tbl-spaced" style={{width:'100%',height:'100%'}}>{TABLE_COLS}{TABLE_HEAD}
-                    <tbody>
-                      {rows.map((row,i)=><ItemRow key={i} row={row}/>)}
-                      <FillerTr/>
-                    </tbody>
-                  </table>
-                </div>
-                <POFooter data={data}/>
-              </>
-            ):(
-              <div style={{flex:1,display:'flex',flexDirection:'column'}}>
-                {/* Rows keep their own height (no stretching of every row to fill the page); the filler row takes the leftover
-                    space so the column lines still run to the bottom of the page. */}
-                <table className="po-tbl" style={{flex:1,height:'100%'}}>{TABLE_COLS}{TABLE_HEAD}
-                  <tbody>
-                    {rows.map((row,i)=><ItemRow key={i} row={row}/>)}
-                    <FillerTr/>
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <div style={{flex:1,display:'flex',flexDirection:'column'}}>
+              {/* Rows stay compact and in order; a filler row carries the column lines down to the footer frame. */}
+              <table className="po-tbl-inner" style={{width:'100%',height:'100%'}}>{TABLE_COLS}{TABLE_HEAD}
+                <tbody>
+                  {rows.map((row,i)=><ItemRow key={i} row={row}/>)}
+                  <FillerTr/>
+                </tbody>
+              </table>
+            </div>
+            <POFooter data={data} blank={!isLast}/>
           </div>
         )
       })}
