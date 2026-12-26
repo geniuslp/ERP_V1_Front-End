@@ -72,23 +72,28 @@ const CSS = `
   .mps-c{text-align:center;}
 `
 
-// ลำดับ | Memo no. | รายละเอียด | ปริมาณรวม | หน่วย | scrap ประเมิน | scrap จริง | แผนก
+// ลำดับ | Memo no. | รายละเอียด | ปริมาณรวม | หน่วย | scrap ประเมิน | scrap จริง (ในระบบ, นอกระบบ: เว้นให้เขียนเอง) | แผนก
 const COLS = (
   <colgroup>
     <col style={{ width: '11mm' }} /><col style={{ width: '38mm' }} /><col />
     <col style={{ width: '20mm' }} /><col style={{ width: '16mm' }} />
-    <col style={{ width: '30mm' }} /><col style={{ width: '28mm' }} />
+    <col style={{ width: '30mm' }} /><col style={{ width: '24mm' }} /><col style={{ width: '24mm' }} />
     <col style={{ width: '38mm' }} />
   </colgroup>
 )
 const HEAD_ROW = (
-  <tr>
-    <th>ลำดับ</th><th>Memo PD No.</th><th>รายละเอียด</th>
-    <th>ปริมาณ<br />รวม</th><th>หน่วย</th>
-    <th>ปริมาณ Scrap<br />ตามประเมิน</th>
-    <th>ปริมาณ Scrap<br />จริง</th>
-    <th>แผนก</th>
-  </tr>
+  <>
+    <tr>
+      <th rowSpan={2}>ลำดับ</th><th rowSpan={2}>Memo PD No.</th><th rowSpan={2}>รายละเอียด</th>
+      <th rowSpan={2}>ปริมาณ<br />รวม</th><th rowSpan={2}>หน่วย</th>
+      <th rowSpan={2}>ปริมาณ Scrap<br />ตามประเมิน</th>
+      <th colSpan={2}>ปริมาณ Scrap จริง</th>
+      <th rowSpan={2}>แผนก</th>
+    </tr>
+    <tr>
+      <th>ในระบบ</th><th>นอกระบบ</th>
+    </tr>
+  </>
 )
 
 const Head = ({ data, pageNum, totalPages }: { data: MemoPDSummaryData; pageNum: number; totalPages: number }) => (
@@ -125,6 +130,7 @@ const RowByMemo = ({ r, noSpan }: { r: MemoPDSummaryRow; noSpan: number }) => (
       <td className="mps-c">{r.unit}</td>
       <td className="mps-r">{r.scrapPlan}</td>
       <td className="mps-r">{r.scrapQty}</td>
+      <td />
       <td>{r.dept}</td>
     </tr>
     {r.memoTotal && (
@@ -132,6 +138,7 @@ const RowByMemo = ({ r, noSpan }: { r: MemoPDSummaryRow; noSpan: number }) => (
         <td className="mps-c" colSpan={5}>รวม {r.memoNos[0]}</td>
         <td className="mps-r">{r.memoTotal.scrapPlan}</td>
         <td className="mps-r">{r.memoTotal.scrapQty}</td>
+        <td />
         <td />
       </tr>
     )}
@@ -151,6 +158,7 @@ const Row = ({ r }: { r: MemoPDSummaryRow }) => (
             <td className="mps-c" rowSpan={r.memoNos.length}>{r.unit}</td>
             <td className="mps-r" rowSpan={r.memoNos.length}>{r.scrapPlan}</td>
             <td className="mps-r" rowSpan={r.memoNos.length}>{r.scrapQty}</td>
+            <td rowSpan={r.memoNos.length} />
             <td rowSpan={r.memoNos.length}>{r.dept}</td>
           </>
         )}
@@ -165,6 +173,7 @@ const Total = ({ t }: { t: MemoPDSummaryData['totals'] }) => (
     <td className="mps-c" colSpan={5}>รวม</td>
     <td className="mps-r">{t.scrapPlan}</td>
     <td className="mps-r">{t.scrapQty}</td>
+    <td />
     <td />
   </tr>
 )

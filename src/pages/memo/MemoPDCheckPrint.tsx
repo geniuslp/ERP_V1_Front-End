@@ -86,20 +86,23 @@ const cols = (pd: boolean) => (
     <col style={{ width: '11mm' }} /><col />
     <col style={{ width: '18mm' }} /><col style={{ width: '14mm' }} />
     <col style={{ width: '22mm' }} /><col style={{ width: '25mm' }} />
-    {!pd && <col style={{ width: '24mm' }} />}
+    {!pd && <><col style={{ width: '22mm' }} /><col style={{ width: '22mm' }} /></>}
     <col style={{ width: '32mm' }} />
   </colgroup>
 )
 const thead = (pd: boolean, ref?: React.Ref<HTMLTableSectionElement>) => (
   <thead ref={ref}>
-    <tr>
-      <th>ลำดับ</th><th>รายละเอียด</th>
-      <th>ปริมาณ<br />รวม</th><th>หน่วย</th>
-      <th>ปริมาณ<br />ตามแบบ</th>
-      <th>ปริมาณ Scrap<br />ตามประเมิน</th>
-      {!pd && <th>ปริมาณ Scrap<br />จริง</th>}
-      <th>แผนก</th>
-    </tr>
+    <>
+      <tr>
+        <th rowSpan={pd ? 1 : 2}>ลำดับ</th><th rowSpan={pd ? 1 : 2}>รายละเอียด</th>
+        <th rowSpan={pd ? 1 : 2}>ปริมาณ<br />รวม</th><th rowSpan={pd ? 1 : 2}>หน่วย</th>
+        <th rowSpan={pd ? 1 : 2}>ปริมาณ<br />ตามแบบ</th>
+        <th rowSpan={pd ? 1 : 2}>ปริมาณ Scrap<br />ตามประเมิน</th>
+        {!pd && <th colSpan={2}>ปริมาณ Scrap จริง</th>}
+        <th rowSpan={pd ? 1 : 2}>แผนก</th>
+      </tr>
+      {!pd && <tr><th>ในระบบ</th><th>นอกระบบ</th></tr>}
+    </>
   </thead>
 )
 
@@ -147,6 +150,7 @@ const Row = ({ r, pd }: { r: MemoPDCheckItem; pd: boolean }) => (
     <td className="mpc-r">{r.netBom}</td>
     <td className="mpc-r">{r.scrapPlan}</td>
     {!pd && <td className="mpc-r">{r.scrapQty}</td>}
+    {!pd && <td />}
     <td>{r.dept}</td>
   </tr>
 )
@@ -158,6 +162,7 @@ const Total = ({ t }: { t: NonNullable<MemoPDCheckData['totals']> }) => (
     <td className="mpc-r">{t.netBom}</td>
     <td className="mpc-r">{t.scrapPlan}</td>
     <td className="mpc-r">{t.scrapActual}</td>
+    <td />
     <td />
   </tr>
 )

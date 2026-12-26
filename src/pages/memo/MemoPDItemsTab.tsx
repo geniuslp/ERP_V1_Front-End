@@ -23,7 +23,7 @@ export interface PDItem {
   unit: string
   net_bom?: number
   net_bom_unit?: string
-  scrap_qty_plan?: number // 7 — Scrap Qty. = 3 x (1 + 5 / 100), computed
+  scrap_qty_plan?: number // 7 — Scrap Qty. = 3 x 5 / 100, computed
   scrap_qty_plan_unit?: string
   full_weight?: number // น้ำหนักเต็ม, no longer shown (kept so old values are sent back unchanged)
   full_weight_unit?: string
@@ -54,7 +54,7 @@ const SHORT_UNITS = [{ value: 'kg', label: 'KG' }, { value: 'm', label: 'M' }]
 const money = (n: number) => n.toLocaleString('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export const calcScrapQty = (r: Pick<PDItem, 'net_bom' | 'scrap_pct'>): number | undefined =>
-  r.net_bom == null || r.scrap_pct == null ? undefined : Math.round(r.net_bom * (1 + r.scrap_pct / 100) * 10000) / 10000
+  r.net_bom == null || r.scrap_pct == null ? undefined : Math.round(r.net_bom * r.scrap_pct / 100 * 10000) / 10000
 // scrap_qty / used_qty x 100 (actual scrap over qty issued, owner 2026-12-09)
 export const calcScrapPctActual = (r: Pick<PDItem, 'used_qty' | 'scrap_qty'>): number | null =>
   r.used_qty != null && r.scrap_qty != null && r.used_qty > 0 ? (r.scrap_qty / r.used_qty) * 100 : null
@@ -353,7 +353,7 @@ const MemoPDItemsTab: React.FC<Props> = ({ items, onChange, readOnly: docReadOnl
       >
         <Form form={form} layout="vertical" disabled={readOnly}
           onValuesChange={(changed, all) => {
-            // Scrap Qty. = Net Bom x (1 + % เผื่อ / 100), in the Net Bom unit
+            // Scrap Qty. = Net Bom x % เผื่อ / 100, in the Net Bom unit
             if ('net_bom' in changed || 'scrap_pct' in changed) form.setFieldsValue({ scrap_qty_plan: calcScrapQty(all) })
             if (changed.net_bom_unit) form.setFieldsValue({ scrap_qty_plan_unit: changed.net_bom_unit })
             // block 3: the other two units follow Qty. ที่เบิกใช้
