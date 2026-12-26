@@ -438,10 +438,11 @@ const WorkOrderPrintPOStyle: React.FC<Props> = ({ data: rawData, onReady }) => {
     if (rowEls.some((el) => !el)) return
     const heights = rowEls.map((el) => px2mm(el!.getBoundingClientRect().height))
     // The last page's rows use the "spaced" table (a little more padding per row): re-check with that extra.
-    let idxPages = paginateRows(heights, avail, fMm)
+    // inOrder (same as the PR print): each page is filled top-down; the footer only pulls ONE trailing row to the last page.
+    let idxPages = paginateRows(heights, avail, fMm, true)
     const lastIds = idxPages[idxPages.length - 1]
     if (lastIds.reduce((a, i) => a + heights[i] + SPACED_ROW_EXTRA_MM, 0) + fMm > avail) {
-      idxPages = paginateRows(heights.map((h) => h + SPACED_ROW_EXTRA_MM), avail, fMm)
+      idxPages = paginateRows(heights.map((h) => h + SPACED_ROW_EXTRA_MM), avail, fMm, true)
     }
     const result: WOPOItem[][] = idxPages.map((ids) => ids.map((i) => data.items[i]))
     // Zero items would otherwise leave `result` empty (blank print): always emit at least one page.
