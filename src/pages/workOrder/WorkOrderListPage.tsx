@@ -18,6 +18,9 @@ import { useJobTypes } from '@/hooks/useJobTypeNames'
 import { isWorkOrderSystemCode } from '@/constants/jobTypes'
 import { formatMoney } from '@/utils/formatMoney'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
+import TableScrollEnd from '@/components/common/TableScrollEnd'
+import { Resizable, type ResizeCallbackData } from 'react-resizable'
+import 'react-resizable/css/styles.css'
 
 const MENU_CODE = 'MENU_WO_CREATE'
 
@@ -38,6 +41,33 @@ const statusOptions = [
   { value: 'REJECTED', label: 'ไม่อนุมัติ' },
   { value: 'CANCELLED', label: 'ยกเลิก' },
 ]
+
+// Same react-resizable pattern as the other list pages (no shared component exists).
+interface ResizableTitleProps extends React.HTMLAttributes<HTMLElement> {
+  onResize?: (e: React.SyntheticEvent, data: ResizeCallbackData) => void
+  width?: number
+}
+const ResizableTitle: React.FC<ResizableTitleProps> = ({ onResize, width, ...restProps }) => {
+  if (!width || !onResize) return <th {...restProps} />
+  return (
+    <Resizable
+      width={width}
+      height={0}
+      minConstraints={[60, 0]}
+      handle={
+        <span
+          className="react-resizable-handle"
+          onClick={(e) => e.stopPropagation()}
+          style={{ position: 'absolute', right: -5, bottom: 0, top: 0, width: 10, cursor: 'col-resize', zIndex: 1 }}
+        />
+      }
+      onResize={onResize}
+      draggableOpts={{ enableUserSelectHack: false }}
+    >
+      <th {...restProps} style={{ ...restProps.style, position: 'relative' }} />
+    </Resizable>
+  )
+}
 
 const WorkOrderListPage: React.FC = () => {
   const navigate = useNavigate()
@@ -162,6 +192,21 @@ const WorkOrderListPage: React.FC = () => {
     },
   ]
 
+  // Every column can be dragged wider / narrower; the dragged width replaces the default above.
+  const [widths, setWidths] = useState<Record<string, number>>({})
+  const sizedColumns = columns.map((c) => {
+    const key = String(c.key)
+    const width = widths[key] ?? (c.width as number)
+    return {
+      ...c,
+      width,
+      onHeaderCell: () => ({
+        width,
+        onResize: (_e: React.SyntheticEvent, d: ResizeCallbackData) => setWidths((w) => ({ ...w, [key]: d.size.width })),
+      }),
+    }
+  })
+
   return (
     <div>
       <PageHeader
@@ -229,21 +274,24 @@ const WorkOrderListPage: React.FC = () => {
           <Button icon={<ReloadOutlined />} onClick={handleReset}>ล้างตัวกรอง</Button>
         </Space>
 
-        <ResponsiveTable
-          rowKey="id"
-          loading={loading}
-          columns={columns}
-          scroll={{ x: 2150 }}
-          dataSource={data}
-          pagination={{
-            current: page,
-            pageSize,
-            total,
-            showSizeChanger: false,
-            onChange: (p) => fetchList(p),
-          }}
-          locale={{ emptyText: 'ไม่พบรายการ' }}
-        />
+        <TableScrollEnd>
+          <ResponsiveTable
+            rowKey="id"
+            loading={loading}
+            columns={sizedColumns}
+            components={{ header: { cell: ResizableTitle } }}
+            scroll={{ x: sizedColumns.reduce((sum, c) => sum + c.width, 0) }}
+            dataSource={data}
+            pagination={{
+              current: page,
+              pageSize,
+              total,
+              showSizeChanger: false,
+              onChange: (p) => fetchList(p),
+            }}
+            locale={{ emptyText: 'ไม่พบรายการ' }}
+          />
+        </TableScrollEnd>
       </Card>
     </div>
   )
