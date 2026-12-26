@@ -20,6 +20,10 @@ interface CostCodePoLine {
   created_at?: string | null
   updated_at?: string | null
   updated_by_name?: string | null
+  // PO / WO supplier, petty cash: the shop of that line; null for a transfer.
+  supplier_name?: string | null
+  // username of whoever created the document
+  created_by_name?: string | null
   po_id: number
   po_no: string
   project_code: string
@@ -53,18 +57,14 @@ interface Props {
 const MIN_COL_WIDTH = 80
 const DEFAULT_WIDTHS: Record<string, number> = {
   // Sum ~1710 ~ the modal body at 1755px (1170 widened by 25% on each side), so the extra width is used.
-  source: 100,
   po_no: 170,
-  project_name: 300,
+  supplier_name: 300,
   item_name: 400,
   quantity: 110,
-  unit: 90,
   amount: 140,
-  expense_amount: 140,
   remarks: 300,
-  created_at: 150,
   updated_at: 150,
-  updated_by_name: 130,
+  created_by_name: 130,
 }
 
 // Same react-resizable pattern as POStatusPage.tsx (copied locally, no shared component).
@@ -144,24 +144,7 @@ const CostCodePoLinesModal: React.FC<Props> = ({ target, onClose }) => {
 
   const columns: ColumnsType<CostCodePoLine> = [
     {
-      // Document type of the row, named after the document itself: PO, WO, PC (petty cash) or TF (project transfer).
-      title: 'ประเภทใบงาน',
-      dataIndex: 'source',
-      key: 'source',
-      ...col('source'),
-      render: (v: 'PO' | 'WO' | 'PC' | 'TR' | undefined) =>
-        v === 'PC' ? (
-          <Tag color="orange" style={{ margin: 0 }}>PC</Tag>
-        ) : v === 'WO' ? (
-          <Tag color="purple" style={{ margin: 0 }}>WO</Tag>
-        ) : v === 'TR' ? (
-          <Tag color="green" style={{ margin: 0 }}>TF</Tag>
-        ) : (
-          <Tag color="blue" style={{ margin: 0 }}>PO</Tag>
-        ),
-    },
-    {
-      title: 'เลขที่เอกสาร',
+      title: 'Doc.No.',
       dataIndex: 'po_no',
       key: 'po_no',
       ...col('po_no'),
@@ -187,32 +170,31 @@ const CostCodePoLinesModal: React.FC<Props> = ({ target, onClose }) => {
       ),
     },
     {
-      title: 'ชื่อโครงการ',
-      dataIndex: 'project_name',
-      key: 'project_name',
-      ...col('project_name'),
+      title: 'Supplier',
+      dataIndex: 'supplier_name',
+      key: 'supplier_name',
+      ...col('supplier_name'),
       ellipsis: true,
-      render: (v: string) => v || '-',
+      render: (v?: string | null) => v || '-',
     },
     {
-      title: 'ชื่อสินค้า',
+      title: 'Description',
       dataIndex: 'item_name',
       key: 'item_name',
       ...col('item_name'),
       render: (v: string | null, r) => v || r.mat_code || '-',
     },
     {
-      title: 'จำนวน',
+      title: 'QTY.',
       dataIndex: 'quantity',
       key: 'quantity',
       ...col('quantity'),
       align: 'right',
-      render: (v: number) => fmtQty(v),
+      render: (v: number, r) => `${fmtQty(v)}${r.unit ? ` ${r.unit}` : ''}`,
     },
-    { title: 'หน่วย', dataIndex: 'unit', key: 'unit', ...col('unit'), render: (v: string | null) => v || '-' },
     {
       // Value of the row as counted in Pu.Cost (ex-VAT); negative (red) when the goods left this project.
-      title: 'ยอดเงิน',
+      title: 'Amount',
       dataIndex: 'amount',
       key: 'amount',
       ...col('amount'),
@@ -220,16 +202,7 @@ const CostCodePoLinesModal: React.FC<Props> = ({ target, onClose }) => {
       render: (v: number) => <span style={{ whiteSpace: 'nowrap', color: v < 0 ? '#dc2626' : undefined }}>{formatMoney(v)}</span>,
     },
     {
-      // Paid so far on this row's document (finance bills, ex-VAT / ex-WHT), spread over its lines by value.
-      title: 'ยอดรายจ่าย',
-      dataIndex: 'expense_amount',
-      key: 'expense_amount',
-      ...col('expense_amount'),
-      align: 'right',
-      render: (v?: number) => <span style={{ whiteSpace: 'nowrap', color: (v ?? 0) < 0 ? '#dc2626' : undefined }}>{formatMoney(v ?? 0)}</span>,
-    },
-    {
-      title: 'หมายเหตุ',
+      title: 'Remark',
       dataIndex: 'remarks',
       key: 'remarks',
       ...col('remarks'),
@@ -244,26 +217,20 @@ const CostCodePoLinesModal: React.FC<Props> = ({ target, onClose }) => {
         ),
     },
     {
-      title: 'วันที่สร้างเอกสาร',
-      dataIndex: 'created_at',
-      key: 'created_at',
-      ...col('created_at'),
-      render: (v?: string | null) => formatDateTime(v) || '-',
-    },
-    {
-      title: 'วันที่อัปเดตล่าสุด',
+      title: 'Edit Date',
       dataIndex: 'updated_at',
       key: 'updated_at',
       ...col('updated_at'),
       render: (v?: string | null) => formatDateTime(v) || '-',
     },
     {
-      title: 'ผู้อัปเดตล่าสุด',
-      dataIndex: 'updated_by_name',
-      key: 'updated_by_name',
-      ...col('updated_by_name'),
+      title: 'Created By',
+      dataIndex: 'created_by_name',
+      key: 'created_by_name',
+      ...col('created_by_name'),
       ellipsis: true,
-      render: (v?: string | null) => v || '-',
+      // username shown as "Pondsnara.S"
+      render: (v?: string | null) => v?.replace(/(^|\.)([a-z])/g, (_m, dot: string, c: string) => dot + c.toUpperCase()) || '-',
     },
   ]
 

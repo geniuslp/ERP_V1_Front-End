@@ -73,7 +73,7 @@ const ResizableTitle: React.FC<ResizableTitleProps> = (props) => {
 }
 
 const DEFAULT_COL_WIDTHS: Record<string, number> = {
-  action: 84, job: 60, po: 140, project: 340, material: 260, ordered: 100, shipped: 110, onsite: 150, status: 140,
+  action: 84, job: 60, po: 140, material: 600, ordered: 100, shipped: 110, onsite: 150, status: 140,
 }
 
 const qty = (n?: number) => (n ?? 0).toLocaleString('th-TH', { maximumFractionDigits: 4 })
@@ -217,8 +217,7 @@ const MaterialOnSitePage: React.FC = () => {
     },
     { key: 'job', title: 'Job', dataIndex: 'job_code', width: 60, render: (v) => v ?? '-' },
     { key: 'po', title: 'PO Doc', dataIndex: 'po_no', width: 140 },
-    { key: 'project', title: 'Project', width: 340, ellipsis: true, render: (_, r) => { const t = r.project_name ? `${r.project_code} ${r.project_name}` : r.project_code; return <span title={t} style={{ whiteSpace: 'nowrap' }}>{t}</span> } },
-    { key: 'material', title: 'Material', width: 260, ellipsis: true, render: (_, r) => <span title={r.description}>{r.description}</span> },
+    { key: 'material', title: 'Material', width: 600, ellipsis: true, render: (_, r) => <span title={r.description}>{r.description}</span> },
     { key: 'ordered', title: 'Qty. Order', dataIndex: 'qty_ordered', width: 100, align: 'right', render: qty },
     { key: 'shipped', title: 'Qty. Shipped', dataIndex: 'qty_shipped', width: 110, align: 'right', render: qty },
     {
