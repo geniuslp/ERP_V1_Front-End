@@ -32,6 +32,9 @@ const cardStyle: React.CSSProperties = {
 
 const formatDate = (v?: string | null) => (v ? dayjs(v).format('DD/MM/YYYY') : '—')
 
+// Users are shown by user ID, not full name: "pondsnara.s" -> "Pondsnara.S" (same as the Budget Cost popup).
+const formatUserId = (v?: string | null) => v?.replace(/(^|\.)([a-z])/g, (_m, dot: string, c: string) => dot + c.toUpperCase()) || '—'
+
 const statusOptions = [
   { value: '', label: 'ทุกสถานะ' },
   { value: 'DRAFT', label: 'แบบร่าง' },
@@ -139,54 +142,51 @@ const WorkOrderListPage: React.FC = () => {
       title: 'เลขที่ WO',
       dataIndex: 'wo_no',
       key: 'wo_no',
-      width: 170,
+      width: 150,
       render: (v: string, r) => (
         <a style={{ color: '#2563eb', fontWeight: 600 }} onClick={() => navigate(`/work-order/${r.id}`)}>
           {formatPoNoWithRevision(v, r.revision_round)}
         </a>
       ),
     },
-    { title: 'โครงการ', key: 'project', width: 260, render: (_: unknown, r) => formatWOProject(r) || '—' },
-    { title: 'Job', key: 'job', width: 100, render: (_: unknown, r) => r.work_system?.join(', ') || '—' },
-    { title: 'ผู้รับเหมา', dataIndex: 'supplier_name', key: 'supplier_name', width: 260, render: (v?: string) => v || '—' },
+    { title: 'โครงการ', key: 'project', width: 180, render: (_: unknown, r) => formatWOProject(r) || '—' },
+    { title: 'Job', key: 'job', width: 60, render: (_: unknown, r) => r.work_system?.join(', ') || '—' },
+    { title: 'ผู้รับเหมา', dataIndex: 'supplier_name', key: 'supplier_name', width: 170, render: (v?: string) => v || '—' },
     {
       title: 'มูลค่า (Ex. VAT)',
       dataIndex: 'contract_amount',
       key: 'contract_amount',
-      width: 150,
+      width: 120,
       align: 'right',
       render: (v: number) => formatMoney(v),
     },
-    { title: 'ระยะเวลา (วัน)', dataIndex: 'duration_days', key: 'duration_days', width: 120, align: 'right', render: (v?: number) => v || '—' },
-    { title: 'Edit Date', dataIndex: 'updated_at', key: 'updated_at', width: 110, render: formatDate },
-    { title: 'Created By', dataIndex: 'created_by_name', key: 'created_by_name', width: 150, render: (v?: string) => v || '—' },
-    { title: 'App Date', dataIndex: 'approved_at', key: 'approved_at', width: 110, render: formatDate },
-    { title: 'Approved By', dataIndex: 'approved_by_name', key: 'approved_by_name', width: 150, render: (v?: string) => v || '—' },
+    { title: 'ระยะเวลา (วัน)', dataIndex: 'duration_days', key: 'duration_days', width: 80, align: 'right', render: (v?: number) => v || '—' },
+    { title: 'Edit Date', dataIndex: 'updated_at', key: 'updated_at', width: 95, render: formatDate },
+    { title: 'Created By', dataIndex: 'created_by_name', key: 'created_by_name', width: 110, render: formatUserId },
+    { title: 'App Date', dataIndex: 'approved_at', key: 'approved_at', width: 95, render: formatDate },
+    { title: 'Approved By', dataIndex: 'approved_by_username', key: 'approved_by_username', width: 110, render: formatUserId },
     {
       title: 'Status',
       dataIndex: 'status',
       key: 'status',
-      width: 130,
+      width: 110,
       render: (s: WOListItem['status']) => <WOStatusBadge status={s} />,
     },
     {
       title: '',
       key: 'action',
-      width: 290,
+      width: 112,
+      fixed: 'right', // the buttons stay on screen without scrolling
       render: (_: unknown, r: WOListItem) => (
-        <Space>
-          <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/work-order/${r.id}`)}>
-            ดู
-          </Button>
+        <Space size={4}>
+          <Button size="small" icon={<EyeOutlined />} title="ดู" onClick={() => navigate(`/work-order/${r.id}`)} />
           {['DRAFT', 'REJECTED', 'PENDING_APPROVAL'].includes(r.status) && (
-            <Button size="small" icon={<EditOutlined />} onClick={() => navigate(`/work-order/${r.id}/edit`)}>
-              แก้ไข
-            </Button>
+            <Button size="small" icon={<EditOutlined />} title="แก้ไข" onClick={() => navigate(`/work-order/${r.id}/edit`)} />
           )}
           {(r.status === 'APPROVED' || r.status === 'PENDING_REAPPROVAL') && (
-            <WOEditApprovedButton woId={r.id} woNo={r.wo_no} size="small" />
+            <WOEditApprovedButton woId={r.id} woNo={r.wo_no} size="small" iconOnly />
           )}
-          <WorkOrderPrintTrigger id={r.id} buttonProps={{ size: 'small' }} label="พิมพ์" />
+          <WorkOrderPrintTrigger id={r.id} buttonProps={{ size: 'small', title: 'พิมพ์' }} label="" />
         </Space>
       ),
     },
@@ -197,6 +197,8 @@ const WorkOrderListPage: React.FC = () => {
   const sizedColumns = columns.map((c) => {
     const key = String(c.key)
     const width = widths[key] ?? (c.width as number)
+    // The pinned button column is not resizable: the resize header would override its sticky position.
+    if (key === 'action') return { ...c, width }
     return {
       ...c,
       width,
@@ -279,6 +281,7 @@ const WorkOrderListPage: React.FC = () => {
             rowKey="id"
             loading={loading}
             columns={sizedColumns}
+          size="small"
             components={{ header: { cell: ResizableTitle } }}
             scroll={{ x: sizedColumns.reduce((sum, c) => sum + c.width, 0) }}
             dataSource={data}

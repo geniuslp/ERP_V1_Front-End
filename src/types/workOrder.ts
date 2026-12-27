@@ -104,7 +104,7 @@ export interface WOListItem {
   work_system?: string[] | null
   duration_days?: number | null
   approved_at?: string | null
-  approved_by_name?: string | null
+  approved_by_username?: string | null
   created_by_name?: string | null
   created_at: string
   updated_at: string

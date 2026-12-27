@@ -9,6 +9,8 @@ interface WOEditApprovedButtonProps {
   woNo: string
   menuCode?: string
   size?: 'small' | 'middle' | 'large'
+  // Show the pencil only (the label becomes the hover text), for narrow table columns.
+  iconOnly?: boolean
 }
 
 // Edit-approved requires a mandatory reason before navigating into WorkOrderCreatePage's edit
@@ -16,7 +18,7 @@ interface WOEditApprovedButtonProps {
 // PUT /work-order/:id/edit-approved instead of the normal PUT /work-order/:id on save.
 // Mirrors pages/po/components/EditApprovedButton.tsx.
 const WOEditApprovedButton: React.FC<WOEditApprovedButtonProps> = ({
-  woId, woNo, menuCode = 'MENU_WO_CREATE', size,
+  woId, woNo, menuCode = 'MENU_WO_CREATE', size, iconOnly,
 }) => {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -35,8 +37,8 @@ const WOEditApprovedButton: React.FC<WOEditApprovedButtonProps> = ({
 
   return (
     <>
-      <PermissionButton menuCode={menuCode} action="write" icon={<EditOutlined />} size={size} onClick={() => setOpen(true)}>
-        แก้ไขหลังอนุมัติ
+      <PermissionButton menuCode={menuCode} action="write" icon={<EditOutlined />} size={size} onClick={() => setOpen(true)} title="แก้ไขหลังอนุมัติ">
+        {iconOnly ? null : 'แก้ไขหลังอนุมัติ'}
       </PermissionButton>
       <Modal
         open={open}
