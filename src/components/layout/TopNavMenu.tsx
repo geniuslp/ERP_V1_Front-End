@@ -22,12 +22,12 @@ const CSS = `
 .tn-bar *:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; border-radius: 8px; }
 .tn-strip { scrollbar-width: none; -ms-overflow-style: none; scroll-behavior: smooth; }
 .tn-strip::-webkit-scrollbar { display: none; }
-.tn-item { position: relative; flex: 0 0 auto; width: 112px; list-style: none; } /* same width for every item; dragging overrides it */
+.tn-item { position: relative; flex: 0 0 auto; width: 124px; list-style: none; } /* same width for every item; dragging overrides it */
 .tn-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px;
-  border: 0; border-radius: 8px; background: transparent; color: #bfdbfe; font: inherit; font-size: 14px; font-weight: 500;
+  border: 0; border-radius: 8px; background: transparent; color: #bfdbfe; font: inherit; font-size: 16px; font-weight: 600;
   line-height: 1.4; white-space: nowrap; cursor: pointer; text-decoration: none; }
 .tn-trigger:hover, .tn-trigger[aria-expanded="true"] { background: rgba(255,255,255,0.08); color: #fff; }
-.tn-trigger.tn-active { background: linear-gradient(135deg,#2563eb,#1d4ed8); color: #fff; font-weight: 600; }
+.tn-trigger.tn-active { background: linear-gradient(135deg,#2563eb,#1d4ed8); color: #fff; font-weight: 700; }
 .tn-trigger[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
 .tn-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tn-chev { font-size: 10px; flex: 0 0 auto; }
