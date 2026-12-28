@@ -3,6 +3,7 @@ import { Modal, Table, Input, Button, Space, message } from 'antd'
 import axios from 'axios'
 import { useAppSelector } from '@/store'
 import type { StockTransferLine } from '@/types/stockTransfer'
+import { useResizableColumns } from '@/components/common/MaterialPickerModal'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL
 
@@ -105,20 +106,21 @@ const WarehouseStockItemPickerModal: React.FC<Props> = ({ open, warehouseCode, e
 
   const columns = [
     { title: 'รหัสวัสดุ', dataIndex: 'mat_code', width: 140 },
-    { title: 'ชื่อวัสดุ', dataIndex: 'mat_name', ellipsis: true },
+    { title: 'ชื่อวัสดุ', dataIndex: 'mat_name', width: 460, ellipsis: true },
     { title: 'หน่วย', dataIndex: 'unit', width: 90, align: 'center' as const },
     {
       title: 'คงเหลือ', dataIndex: 'qty_on_hand', width: 100, align: 'right' as const,
       render: (v: number) => v.toLocaleString(),
     },
   ]
+  const table = useResizableColumns(columns)
 
   return (
     <Modal
       title={<span style={{ color: '#1e3a8a', fontWeight: 700 }}>เลือกรายการวัสดุ (คงเหลือในคลัง {warehouseCode})</span>}
       open={open}
       onCancel={onClose}
-      width={760}
+      width="min(912px, 96vw)"
       destroyOnClose
       footer={
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -160,9 +162,10 @@ const WarehouseStockItemPickerModal: React.FC<Props> = ({ open, warehouseCode, e
         rowKey="mat_code"
         loading={loading}
         dataSource={data}
-        columns={columns}
+        columns={table.columns}
+        components={table.components}
         size="small"
-        scroll={{ y: 300 }}
+        scroll={{ x: table.scrollX, y: 300 }}
         rowSelection={{
           selectedRowKeys: selectedKeys,
           onChange: (keys, rows) => { setSelectedKeys(keys); setSelectedRows(rows) },

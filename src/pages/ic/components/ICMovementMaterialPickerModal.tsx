@@ -8,6 +8,7 @@ import {
   REDIRECT_DELAY_MS,
 } from '@/pages/ic/utils/movementErrors'
 import { useAppSelector } from '@/store'
+import { useResizableColumns } from '@/components/common/MaterialPickerModal'
 import { formatCostCodeDisplay } from '@/utils/costCode'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL
@@ -187,6 +188,7 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
     {
       title: 'ชื่อวัสดุ',
       dataIndex: 'mat_name',
+      width: size === 'large' ? 970 : 550,
       ellipsis: true,
       render: (v: string, r: ICMovementMaterialOption) => (
         <div>
@@ -205,14 +207,14 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
     },
     { title: 'หน่วย', dataIndex: 'unit', width: 70, align: 'center' as const },
   ]
+  const table = useResizableColumns(columns)
 
   return (
     <Modal
       title={<span style={{ color: '#1e3a8a', fontWeight: 700 }}>เลือกรายการวัสดุ</span>}
       open={open}
       onCancel={onClose}
-      width={size === 'large' ? 1204 : 860}
-      style={size === 'large' ? { maxWidth: 'calc(100vw - 48px)' } : undefined}
+      width={size === 'large' ? 'min(1445px, 96vw)' : 'min(1032px, 96vw)'}
       destroyOnClose
       footer={null}
     >
@@ -265,9 +267,10 @@ const ICMovementMaterialPickerModal: React.FC<Props> = ({
         rowKey="mat_code"
         loading={loading}
         dataSource={filteredMaterials}
-        columns={columns}
+        columns={table.columns}
+        components={table.components}
         size="small"
-        scroll={{ y: size === 'large' ? 'min(416px, calc(100vh - 421px))' : 320 }}
+        scroll={{ x: table.scrollX - 48, y: size === 'large' ? 'min(416px, calc(100vh - 421px))' : 320 }}
         pagination={filteredMaterials.length > 10 ? { pageSize: 10, showSizeChanger: false } : false}
         onRow={(record) => ({
           onClick: () => handleRowClick(record),

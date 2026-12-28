@@ -42,7 +42,7 @@ interface Props {
    * Petty Cash keep the unfiltered list.
    */
   hasCostSubgroup?: boolean
-  /** Opt-in (Create PO page only): compact rows/fonts + drag-to-resize columns. Default off keeps PR/Petty Cash unchanged. */
+  /** Opt-in (Create PO page only): compact rows/fonts. Columns are resizable everywhere. */
   compact?: boolean
   /** Opt-in (Memo PD): one material at a time (radio). Default off = multi-select, unchanged for every other page. */
   singleSelect?: boolean
@@ -83,8 +83,33 @@ const CompactCell: React.FC<React.TdHTMLAttributes<HTMLTableCellElement>> = (pro
   <td {...props} style={{ ...props.style, padding: '4px 8px', fontSize: 12 }} />
 )
 
-const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showStockLookup = false, projectCode, hasCostSubgroup = false, compact = false, singleSelect = false, extraParams }) => {
+// Drag-to-resize columns for the material search windows (this one, the IC picker and the warehouse picker).
+// Every column needs a width; `compact` also tightens the header and cells (Create PO page).
+export function useResizableColumns(columns: any[], compact = false) {
   const [colWidths, setColWidths] = useState<Record<string, number>>({})
+  const resized = columns.map((c: any) => {
+    const id = String(c.dataIndex)
+    const width: number = colWidths[id] ?? c.width
+    return {
+      ...c,
+      width,
+      onHeaderCell: () => ({
+        width,
+        style: compact ? { padding: '6px 8px', fontSize: 12 } : undefined,
+        onResize: (_: React.SyntheticEvent, d: ResizeCallbackData) =>
+          setColWidths((prev) => ({ ...prev, [id]: Math.max(60, d.size.width) })),
+      }),
+    }
+  })
+  return {
+    columns: resized,
+    components: { header: { cell: ResizableTitle }, body: compact ? { cell: CompactCell } : undefined },
+    // 48 = the selection column.
+    scrollX: resized.reduce((s: number, c: any) => s + c.width, 48),
+  }
+}
+
+const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showStockLookup = false, projectCode, hasCostSubgroup = false, compact = false, singleSelect = false, extraParams }) => {
   const accessToken = useAppSelector((s) => s.auth.tokens?.accessToken)
   const screens = useBreakpoint()
   const isMobile = screens.md === false
@@ -268,6 +293,7 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
     {
       title: 'ชื่อวัสดุ',
       dataIndex: 'mat_name_th',
+      width: 490,
       ellipsis: true,
       render: (v: string, r: Material) => {
         const lookup = stockLookups[r.mat_code]
@@ -316,23 +342,7 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
     },
   ]
 
-  // 'ชื่อวัสดุ' has no fixed width by default; give it one only in compact mode so it can be resized.
-  const compactColumns = columns.map((c: any) => {
-    const id = String(c.dataIndex)
-    const width = colWidths[id] ?? c.width ?? 320
-    return {
-      ...c,
-      width,
-      ellipsis: c.ellipsis,
-      onHeaderCell: () => ({
-        width,
-        style: { padding: '6px 8px', fontSize: 12 },
-        onResize: (_: React.SyntheticEvent, d: ResizeCallbackData) =>
-          setColWidths((prev) => ({ ...prev, [id]: Math.max(60, d.size.width) })),
-      }),
-    }
-  })
-  const compactScrollX = compactColumns.reduce((s: number, c: any) => s + c.width, 48)
+  const table = useResizableColumns(columns, compact)
 
   const rowSelection = {
     type: (singleSelect ? 'radio' : 'checkbox') as 'radio' | 'checkbox',
@@ -564,7 +574,7 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
       }
       open={open}
       onCancel={onClose}
-      width={860}
+      width="min(1032px, 96vw)"
       destroyOnClose
       footer={footer}
     >
@@ -574,11 +584,11 @@ const MaterialPickerModal: React.FC<Props> = ({ open, onClose, onConfirm, showSt
         rowKey="mat_code"
         loading={loading}
         dataSource={data}
-        columns={compact ? compactColumns : columns}
-        components={compact ? { header: { cell: ResizableTitle }, body: { cell: CompactCell } } : undefined}
+        columns={table.columns}
+        components={table.components}
         rowSelection={rowSelection}
         size="small"
-        scroll={{ x: compact ? compactScrollX : 680, y: 300 }}
+        scroll={{ x: table.scrollX, y: 300 }}
         pagination={{
           current: page,
           pageSize: 10,
