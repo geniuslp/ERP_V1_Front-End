@@ -32,15 +32,18 @@ export interface WOLineItem {
 // หน่วย choices for a WO line. Stored as the text itself in work_order_line.unit.
 export const WO_UNIT_OPTIONS = ['เหมา', 'งาน', 'รอบ', 'ครั้ง', 'ตรม', 'เครื่อง'].map((u) => ({ value: u, label: u }))
 
-// Maps a unit coming from another document (a PR line's unit_name) onto one of the WO dropdown choices.
-// Ignores spaces and dots ("ตร.ม." -> "ตรม"). Returns null when it is not one of the choices, so the line
-// stays empty and the user picks from the dropdown instead of getting a value the dropdown cannot show.
-export const matchWoUnit = (raw?: string | null): string | null => {
+// Maps a unit coming from a material or a PR line onto one of the WO dropdown choices when it is the same unit,
+// ignoring spaces and dots ("ตร.ม." -> "ตรม"). Returns null when it is not one of the choices.
+const matchWoUnit = (raw?: string | null): string | null => {
   const norm = (s: string) => s.replace(/[\s.]/g, '')
   const key = raw ? norm(raw) : ''
   if (!key) return null
   return WO_UNIT_OPTIONS.find((o) => norm(o.value) === key)?.value ?? null
 }
+
+// The unit a line gets automatically: the WO choice when it is the same unit, otherwise the source's own unit
+// ("เส้น", "ตัว" …; the dropdown shows any saved value). work_order_line.unit is varchar(20).
+export const woUnitFrom = (raw?: string | null): string | null => matchWoUnit(raw) ?? (raw?.trim().slice(0, 20) || null)
 
 interface WOItemsTableProps {
   items: WOLineItem[]
@@ -99,13 +102,14 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
     const idx = items.findIndex((i) => i.key === rowKey)
     if (idx < 0) return
     const base = items[idx]
-    const next = items.map((i) => (i.key === rowKey ? { ...i, description: label(materials[0]) } : i))
+    const next = items.map((i) => (i.key === rowKey ? { ...i, description: label(materials[0]), unit: woUnitFrom(materials[0].unit_name) ?? i.unit } : i))
     const extra: WOLineItem[] = materials.slice(1).map((m) => ({
       key: `new-${Date.now()}-${m.mat_code}-${Math.random().toString(36).slice(2)}`,
       no: 0,
       cost_code: base.cost_code,
       cost_code_label: base.cost_code_label,
       description: label(m),
+      unit: woUnitFrom(m.unit_name),
       qty: 1,
       unit_price: 0,
     }))

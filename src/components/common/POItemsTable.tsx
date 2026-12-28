@@ -423,10 +423,9 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
   }
 
   const handleMaterialConfirm = (materials: Material[]) => {
-    const existingCodes = new Set(items.map((i) => i.mat_code))
-    const toAdd = materials.filter((m) => !existingCodes.has(m.mat_code))
-    if (toAdd.length === 0) return
-    const newRows: POLineItem[] = toAdd.map((m) => ({
+    // The same material may be on several lines of one PO (e.g. one line per cost code), as on the PR.
+    if (materials.length === 0) return
+    const newRows: POLineItem[] = materials.map((m) => ({
       key: `new-${Date.now()}-${m.mat_code}-${Math.random().toString(36).slice(2)}`,
       no: 0,
       pr_line_id: null,
@@ -451,10 +450,6 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
     const m = materials[0]
     const row = items.find((i) => i.key === key)
     if (!m || !row || m.mat_code === row.mat_code) return
-    if (items.some((i) => i.key !== key && i.mat_code === m.mat_code)) {
-      message.warning(`มีวัสดุ ${m.mat_code} ในรายการแล้ว`)
-      return
-    }
     onChange(items.map((i) => (i.key === key ? {
       ...i,
       mat_code: m.mat_code,

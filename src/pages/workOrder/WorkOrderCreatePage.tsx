@@ -12,7 +12,7 @@ import { formatMoney } from '@/utils/formatMoney'
 import PageHeader from '@/components/common/PageHeader'
 import PermissionButton from '@/components/common/PermissionButton'
 import WorkOrderPrintTrigger from '@/components/workOrder/WorkOrderPrintTrigger'
-import WOItemsTable, { matchWoUnit, type WOLineItem } from '@/components/workOrder/WOItemsTable'
+import WOItemsTable, { woUnitFrom, type WOLineItem } from '@/components/workOrder/WOItemsTable'
 import WOPRPickerModal from '@/components/workOrder/WOPRPickerModal'
 import WOAttachmentPanel, { type WOAttachmentHandle } from '@/components/workOrder/WOAttachmentPanel'
 import WOPaymentConditionsSection, {
@@ -285,8 +285,7 @@ const WorkOrderCreatePage: React.FC = () => {
         message.info(`Job ${src.job_code} ของ PR นี้ไม่ใช่งานระบบของ WO กรุณาเลือกงานระบบเอง`)
       }
       // Tab 2: one line per PR line — cost code, material (+ spec) as the description, requested qty.
-      // The unit is copied only when the PR's unit is one of the WO dropdown choices (matchWoUnit); otherwise it is
-      // left empty for the user to pick. The price is left for the user to fill in.
+      // The unit is the PR line's unit (woUnitFrom). The price is left for the user to fill in.
       setItems(src.lines.map((l, i) => ({
         key: `pr-${src.pr_id}-${i}`,
         no: i + 1,
@@ -295,7 +294,7 @@ const WorkOrderCreatePage: React.FC = () => {
         description: [l.mat_name, l.spec_name].filter(Boolean).join(' '),
         remark: l.remarks ?? '',
         qty: l.qty_requested,
-        unit: matchWoUnit(l.unit_name),
+        unit: woUnitFrom(l.unit_name),
         unit_price: 0,
         disc: 0,
         disc_type: discType,
