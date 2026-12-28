@@ -383,7 +383,10 @@ const POInfoBox = ({data}:{data:POData}) => (
       <div><b>PR No. :</b>&nbsp;{data.prNo}</div>
       <div><b>Quotation No. :</b>&nbsp;{data.quotationNo}</div>
       <div style={{display:'flex',gap:8}}>
-        <b>Project Name :</b>&nbsp;{data.projectName || data.project}
+        <b>Project Name :</b>&nbsp;{data.projectName}
+      </div>
+      <div style={{display:'flex',gap:8}}>
+        <b>Project Code :</b>&nbsp;{data.project}
       </div>
       <div style={{display:'flex',gap:8}}>
         <span><b>Job Type :</b>&nbsp;{jobTypeLabel(data.job) || data.job}</span>
