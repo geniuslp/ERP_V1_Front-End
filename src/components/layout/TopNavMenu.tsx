@@ -22,8 +22,8 @@ const CSS = `
 .tn-bar *:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; border-radius: 8px; }
 .tn-strip { scrollbar-width: none; -ms-overflow-style: none; scroll-behavior: smooth; }
 .tn-strip::-webkit-scrollbar { display: none; }
-.tn-item { position: relative; flex: 0 0 auto; list-style: none; }
-.tn-trigger { display: inline-flex; align-items: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px 14px;
+.tn-item { position: relative; flex: 0 0 auto; width: 112px; list-style: none; } /* same width for every item; dragging overrides it */
+.tn-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; box-sizing: border-box; padding: 8px;
   border: 0; border-radius: 8px; background: transparent; color: #bfdbfe; font: inherit; font-size: 14px; font-weight: 500;
   line-height: 1.4; white-space: nowrap; cursor: pointer; text-decoration: none; }
 .tn-trigger:hover, .tn-trigger[aria-expanded="true"] { background: rgba(255,255,255,0.08); color: #fff; }

@@ -108,6 +108,7 @@ const SHORT_LABEL_BY_CODE: Record<string, string> = {
   MENU_IC: 'IC',
   MENU_FINANCE: 'AP',
   MENU_PM: 'PM',
+  MENU_ADMIN: 'Admin',
 }
 
 const FIRST_THAI = /[฀-๿]/
@@ -227,6 +228,7 @@ export const TOPNAV_MAX_WIDTH = 320
 // next to the text, so those three are dropped once per browser and the items size to their text again.
 const SHORT_LABEL_WIDTH_FIX_KEY = 'erp.topnav.widths.shortlabels.v1'
 const SHORT_LABEL_CODES = ['MENU_PR', 'MENU_IC', 'MENU_FINANCE']
+const EQUAL_WIDTH_KEY = 'erp.topnav.widths.equal.v1'
 
 export function loadTopNavWidths(): Record<string, number> {
   try {
@@ -239,6 +241,12 @@ export function loadTopNavWidths(): Record<string, number> {
       if (typeof v === 'number' && Number.isFinite(v)) {
         out[k] = Math.min(TOPNAV_MAX_WIDTH, Math.max(TOPNAV_MIN_WIDTH, v))
       }
+    }
+    // Items became one equal width: widths saved before that are dropped once so they do not stay uneven.
+    if (!window.localStorage.getItem(EQUAL_WIDTH_KEY)) {
+      window.localStorage.removeItem(TOPNAV_WIDTHS_KEY)
+      window.localStorage.setItem(EQUAL_WIDTH_KEY, '1')
+      return {}
     }
     if (!window.localStorage.getItem(SHORT_LABEL_WIDTH_FIX_KEY)) {
       SHORT_LABEL_CODES.forEach((code) => { delete out[code] })
