@@ -3,7 +3,8 @@ import React, { useState } from 'react'
 import { Table, Button, InputNumber, Input, Space, Select, Tooltip, Badge } from 'antd'
 import { DeleteOutlined, PlusOutlined, CalculatorOutlined, LeftOutlined, RightOutlined, SearchOutlined, FileTextOutlined } from '@ant-design/icons'
 import ConfirmDeleteButton from '@/components/common/ConfirmDeleteButton'
-import CostCodeSelectionModal, { type CostCodeItem } from '@/components/common/CostCodeSelectionModal'
+import CostCodeTreeModal from '@/components/common/CostCodeTreeModal'
+import type { CostCodeItem } from '@/components/common/CostCodeSelectionModal'
 import MaterialPickerModal from '@/components/common/MaterialPickerModal'
 import { formatItemLabel } from '@/utils/itemLabel'
 import type { Material } from '@/types'
@@ -46,6 +47,9 @@ const matchWoUnit = (raw?: string | null): string | null => {
 export const woUnitFrom = (raw?: string | null): string | null => matchWoUnit(raw) ?? (raw?.trim().slice(0, 20) || null)
 
 interface WOItemsTableProps {
+  // For the cost code picker (same as PR / PO): the document's project and, when it has one job only, that job.
+  projectCode?: string
+  jobTypeCode?: string
   items: WOLineItem[]
   onChange: (items: WOLineItem[]) => void
   taxOpen?: boolean
@@ -70,6 +74,7 @@ interface WOItemsTableProps {
 // one blank row at a time rather than opening a bulk picker.
 const WOItemsTable: React.FC<WOItemsTableProps> = ({
   items, onChange,
+  projectCode, jobTypeCode,
   taxOpen, onTaxToggle,
   useDisc = false, discType = 'pct',
   useVat = false,
@@ -522,10 +527,12 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
         compact
       />
 
-      <CostCodeSelectionModal
+      <CostCodeTreeModal
         open={costCodeModalRowKey !== null}
         onClose={() => setCostCodeModalRowKey(null)}
         onSelect={handleCostCodeSelect}
+        projectCode={projectCode}
+        jobTypeCode={jobTypeCode}
       />
     </div>
   )

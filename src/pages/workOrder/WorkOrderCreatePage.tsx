@@ -178,6 +178,7 @@ const WorkOrderCreatePage: React.FC = () => {
   const { options: projects, loading: projectsLoading } = useProjectOptions(
     {}, projectChoice && !projectChoice.startsWith(PROJECT_TEXT_PREFIX) ? projectChoice : undefined)
   const employerName: string | undefined = Form.useWatch('employer_name', form)
+  const watchedWorkSystem: string[] | undefined = Form.useWatch('work_system', { form, preserve: true })
 
   // Project-change guard. Select.onChange only fires on user interaction (not on edit-mode
   // setFieldsValue or on the revert below), so the initial load and a revert never re-trigger
@@ -1293,6 +1294,8 @@ const WorkOrderCreatePage: React.FC = () => {
                 <div style={{ display: 'flex', overflow: 'hidden' }}>
                   <div style={{ flex: 1, minWidth: 0, padding: 24 }}>
                     <WOItemsTable
+                      projectCode={projectChoice && !projectChoice.startsWith(PROJECT_TEXT_PREFIX) ? projectChoice : undefined}
+                      jobTypeCode={watchedWorkSystem?.length === 1 ? watchedWorkSystem[0] : undefined}
                       items={items}
                       onChange={setItems}
                       taxOpen={taxOpen}

@@ -8,9 +8,10 @@ import './PettyCashLineModal.css'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useAppSelector } from '@/store'
 import MaterialPickerModal from '@/components/common/MaterialPickerModal'
-import CostCodeSelectionModal, { type CostCodeItem } from '@/components/common/CostCodeSelectionModal'
+import CostCodeTreeModal from '@/components/common/CostCodeTreeModal'
+import type { CostCodeItem } from '@/components/common/CostCodeSelectionModal'
 import { formatItemLabel } from '@/utils/itemLabel'
-import { isOhOrderType, OH_JOB_CODE } from '@/constants/orderTypes'
+import { isOhOrderType } from '@/constants/orderTypes'
 import type { Material } from '@/types'
 import { PC_STOCK_MODE_LABEL, type PettyCashLineForm, type PettyCashLineOptions, type PettyCashStockMode } from '@/types/pettyCash'
 import { formatCostCodeDisplay } from '@/utils/costCode'
@@ -934,12 +935,13 @@ const PettyCashLineModal: React.FC<Props> = ({
         onConfirm={handleMaterialConfirm}
         projectCode={headerProjectCode || undefined}
       />
-      <CostCodeSelectionModal
+      <CostCodeTreeModal
         open={costOpen}
         onClose={() => setCostOpen(false)}
         onSelect={handleCostSelect}
+        // The line's own project (same value the saved line gets): only its job categories are offered.
+        projectCode={(mode === 'add' || !initial ? headerProjectCode : initial.project_code) || undefined}
         ohOnly={isOh}
-        jobTypeCode={isOh ? OH_JOB_CODE : undefined}
       />
     </Modal>
   )
