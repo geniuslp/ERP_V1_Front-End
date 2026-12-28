@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react'
 import { Card, Table, Button, Modal, Form, Input, Select, Space, Popconfirm, message, Typography, Tag, Switch, Tooltip, Grid, Spin, Empty, Pagination } from 'antd'
 import {
-  PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, UploadOutlined,
+  PlusOutlined, EditOutlined, DeleteOutlined, SearchOutlined, UploadOutlined, DownloadOutlined,
 } from '@ant-design/icons'
+import * as XLSX from 'xlsx'
+import dayjs from 'dayjs'
+import { CUSTOMER_EXCEL_COLUMNS, CUSTOMER_EXCEL_HEADERS } from '@/constants/customerExcel'
 import PageHeader from '@/components/common/PageHeader'
 import PermissionButton from '@/components/common/PermissionButton'
 import { usePermissionContext } from '@/contexts/PermissionContext'
@@ -65,6 +68,41 @@ const CustomerPage: React.FC = () => {
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [importOpen, setImportOpen] = useState(false)
+  const [exporting, setExporting] = useState(false)
+
+  // Export needs Read, Write and Update together.
+  const canExport = can(MENU_CODE, 'read') && can(MENU_CODE, 'write') && can(MENU_CODE, 'edit')
+
+  // Every customer matching the current search / status (not just the page on screen), with the same columns as
+  // the import template so the file can be imported again.
+  const handleExport = async () => {
+    setExporting(true)
+    try {
+      const all: Customer[] = []
+      for (let page = 1; ; page++) {
+        const { items, total: t } = await customerService.list(accessToken ?? '', {
+          page, page_size: 500, search: search || undefined, status: statusFilter,
+        })
+        all.push(...items)
+        if (items.length === 0 || all.length >= t) break
+      }
+      if (all.length === 0) {
+        message.warning('ไม่มีข้อมูลลูกค้าให้ส่งออก')
+        return
+      }
+      const rows = all.map((r) => CUSTOMER_EXCEL_COLUMNS.map((c) =>
+        (c.field === 'contact_phone' ? r.contact_phone ?? r.tel : r[c.field]) ?? ''))
+      const ws = XLSX.utils.aoa_to_sheet([CUSTOMER_EXCEL_HEADERS, ...rows])
+      ws['!cols'] = CUSTOMER_EXCEL_COLUMNS.map((c) => ({ wch: c.width }))
+      const wb = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(wb, ws, 'Customers')
+      XLSX.writeFile(wb, `customers_${dayjs().format('YYYYMMDD')}.xlsx`)
+    } catch (err: any) {
+      message.error(apiError(err, 'ส่งออกข้อมูลไม่สำเร็จ'))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const fetchCustomers = useCallback(async () => {
     setLoading(true)
@@ -253,7 +291,8 @@ const CustomerPage: React.FC = () => {
       />
 
       <Card style={{ borderRadius: 12, border: 'none', boxShadow: '0 2px 12px rgba(15,45,94,0.08)' }}>
-        <Space style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'space-between', marginBottom: 16 }}>
+        <Space wrap>
           <Input
             placeholder="ค้นหาชื่อ / รหัส / ผู้ติดต่อ / หมายเหตุลูกค้า"
             allowClear
@@ -281,6 +320,12 @@ const CustomerPage: React.FC = () => {
             ล้างค้นหา
           </Button>
         </Space>
+        <Tooltip title={canExport ? '' : 'ต้องมีสิทธิ์ Read, Write และ Update จึงจะส่งออกได้'}>
+          <Button icon={<DownloadOutlined />} disabled={!canExport} loading={exporting} onClick={handleExport} style={{ borderRadius: 8 }}>
+            Export Excel
+          </Button>
+        </Tooltip>
+        </div>
 
         {isMobile ? (
           <Spin spinning={loading || searching}>
