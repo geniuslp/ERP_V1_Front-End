@@ -36,6 +36,14 @@ export const formatWorkSystem = (v: unknown, names: Record<string, string> = {})
 
 // Project is either an existing project (project_code + joined project_name) or free text
 // (project_name_text). project_scope_text is the pre-change fallback.
+// 8.1 — the % per day is typed by the user; "-" when there is no penalty.
+export const formatWOPenaltyPct = (hasPenalty?: boolean, pct?: number | null): string =>
+  hasPenalty && Number(pct) > 0 ? Number(pct).toFixed(2) : '-'
+
+// 8.2 — e.g. "6 เดือน", "1 ปี", "1 ปี 6 เดือน"; "-" when neither is set.
+export const formatWOWarranty = (years?: number | null, months?: number | null): string =>
+  [years ? `${years} ปี` : '', months ? `${months} เดือน` : ''].filter(Boolean).join(' ') || '-'
+
 export const formatWOProject = (wo: {
   project_code?: string | null
   project_name?: string | null
@@ -168,6 +176,7 @@ export interface WorkOrder {
   end_date?: string
   penalty_pct_per_day?: number
   warranty_years?: number
+  warranty_months?: number // 0-11, on top of the years
   has_penalty?: boolean // 8.1 เบี้ยปรับ มี/ไม่มี — fixed 1.00% of contract value per day
   warranty_note?: string // 8.2 ประกันผลงาน (free text)
 

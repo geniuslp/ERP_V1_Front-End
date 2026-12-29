@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useProjectOptions } from '@/hooks/useProjectOptions'
 import {
-  Card, Form, Input, InputNumber, DatePicker, Select, Button, Row, Col, Tabs, Modal, message, Spin, Radio, Tag, Alert,
+  AutoComplete, Card, Form, Input, InputNumber, DatePicker, Select, Button, Row, Col, Tabs, Modal, message, Spin, Radio, Tag, Alert,
 } from 'antd'
 import { SaveOutlined, SendOutlined, CloseOutlined, ArrowLeftOutlined, ArrowRightOutlined } from '@ant-design/icons'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
@@ -22,7 +22,7 @@ import WOPaymentConditionsSection, {
 import TaxSidebarPanel from '@/pages/po/components/TaxSidebarPanel'
 import { useAppSelector } from '@/store'
 import { workOrderService } from '@/services/workOrderService'
-import { WO_WORK_SYSTEM_LABEL, WO_CONTRACT_TYPE_OPTIONS, WO_CONTRACT_DESCRIPTION_LABEL } from '@/types/workOrder'
+import { WO_WORK_SYSTEM_LABEL, WO_CONTRACT_TYPE_OPTIONS, WO_CONTRACT_DESCRIPTION_LABEL, formatWOPenaltyPct } from '@/types/workOrder'
 import type { WorkOrderPayload, WorkOrderLine, WOAvailablePR, WOPRSource } from '@/types/workOrder'
 import { numberToThaiText } from '@/utils/thaiBahtText'
 import { WAREHOUSE_PROJECT_CODES } from '@/constants/warehouseProjects'
@@ -44,7 +44,7 @@ const PROJECT_TEXT_PREFIX = '__text__:'
 // กับ advance_deduct_pct ("หักคืนเงินล่วงหน้า") อยู่ จึงคงไว้ — RETENTION_PCT_OPTIONS
 // เคยใช้กับ retention_pct เพียงจุดเดียว ตัดออกไปพร้อมกัน.
 const ADVANCE_PCT_VALUES = [5, 10, 15, 20, 30, 50]
-const ADVANCE_PCT_OPTIONS = ADVANCE_PCT_VALUES.map((v) => ({ value: v, label: `${v}%` }))
+const ADVANCE_PCT_OPTIONS = ADVANCE_PCT_VALUES.map((v) => ({ value: String(v), label: `${v}%` }))
 
 // Header "อัตราหัก ณ ที่จ่าย": the same 1 / 3 / 5 the line-level WHT select offers, each with what the rate is for.
 // Contract-type defaults come from the backend (3 for labour+material / labour only / service, 5 for rental).
@@ -213,7 +213,9 @@ const WorkOrderCreatePage: React.FC = () => {
   const advanceAmount = Number(watchedAdvanceAmount) || 0
   const contractBase = Number(watchedContractAmount) || 0
   const displayedAdvancePct = contractBase > 0 ? Math.round((advanceAmount / contractBase * 100 + Number.EPSILON) * 100) / 100 : 0
-  const advancePctOption = ADVANCE_PCT_VALUES.find((v) => Math.abs(v - displayedAdvancePct) < 0.01)
+  // 7.1 % box: what the user is typing (kept as text so "2." survives), else the % that matches the amount.
+  const [advancePctText, setAdvancePctText] = useState<string | null>(null)
+  const advancePctShown = contractBase > 0 ? displayedAdvancePct : Number(watchedAdvancePct) || 0
   const advanceExceeds = advanceAmount > contractBase
   const calcAdvanceAmount = (contract: number, pct: number) => Math.round((contract * pct / 100 + Number.EPSILON) * 100) / 100
   // true once the user types the 7.1 amount: a typed amount is never recalculated from the % again.
@@ -229,6 +231,8 @@ const WorkOrderCreatePage: React.FC = () => {
   // source of truth). Until it loads / if it fails, 3 is used — the pre-existing line default.
   const [whtDefaults, setWhtDefaults] = useState<Record<string, number>>({})
   const contractType: string | undefined = Form.useWatch('contract_type', form)
+  const hasPenalty: boolean | undefined = Form.useWatch('has_penalty', { form, preserve: true })
+  const penaltyPct: number | undefined = Form.useWatch('penalty_pct_per_day', { form, preserve: true })
   const defaultWhtRate = (contractType && whtDefaults[contractType]) || 3
   const watchedHeaderWht: number | null | undefined = Form.useWatch('wht_rate', form)
   const whtHeaderOptions = [
@@ -552,7 +556,7 @@ const WorkOrderCreatePage: React.FC = () => {
 
   // includeLines=false omits the `lines` key entirely (never `[]`: an empty array deletes all lines).
   const buildPayload = (submitForApproval: boolean, includeLines: boolean): WorkOrderPayload & { status: string } => {
-    // advance_pct/advance_amount/retention_pct/penalty_pct_per_day/progress_payment_note
+    // advance_pct/advance_amount/retention_pct/progress_payment_note
     // no longer have Form.Items (replaced by WOPaymentConditionsSection's repeatable
     // tables), but edit-mode's initial form.setFieldsValue({ ...wo }) still seeds them
     // into the antd form store from the loaded record — getFieldsValue() would silently
@@ -560,7 +564,7 @@ const WorkOrderCreatePage: React.FC = () => {
     // supplier_code / project_name are response-only: work_order has no supplier_code
     // (send supplier_id only), and edit-mode's ...wo seed puts both into the store.
     const {
-      advance_pct, advance_amount, retention_pct, penalty_pct_per_day,
+      advance_pct, advance_amount, retention_pct,
       supplier_code, project_name, project_choice,
       // pr_id / pr_no are seeded from the loaded record too; the PR link comes from `selectedPr` below.
       pr_id: _seededPrId, pr_no: _seededPrNo,
@@ -575,6 +579,10 @@ const WorkOrderCreatePage: React.FC = () => {
       advance_deduct_pct: displayedAdvancePct,
       advance_deduct_amount: advanceAmount,
       ...resolveProject(project_choice),
+      // 8.1 / 8.2: send 0, not an empty value — the backend reads a missing value as 1.
+      penalty_pct_per_day: v.has_penalty ? v.penalty_pct_per_day ?? 0 : 0,
+      warranty_years: v.warranty_years ?? 0,
+      warranty_months: v.warranty_months ?? 0,
       // The backend keeps the stored link when pr_id is omitted; 0 clears it.
       pr_id: selectedPr?.id ?? 0,
       wo_date: v.wo_date ? dayjs(v.wo_date).format('YYYY-MM-DD') : undefined,
@@ -1101,25 +1109,29 @@ const WorkOrderCreatePage: React.FC = () => {
                         <Form.Item
                           label={<span style={labelStyle}>เงินล่วงหน้า (%)</span>}
                           style={{ marginBottom: 0 }}
-                          extra="เลือก % หรือกรอกจำนวนเงินก็ได้ อีกช่องจะคำนวณให้"
+                          extra="เลือกหรือพิมพ์ % หรือกรอกจำนวนเงิน อีกช่องจะคำนวณให้"
                         >
-                          <Select
-                            allowClear
-                            style={fieldStyle}
-                            // A typed amount that is not one of the preset percentages is shown as its own %.
-                            value={advancePctOption ?? (advanceAmount > 0 && contractBase > 0 ? displayedAdvancePct : undefined)}
-                            options={advancePctOption === undefined && advanceAmount > 0 && contractBase > 0
-                              ? [...ADVANCE_PCT_OPTIONS, { value: displayedAdvancePct, label: `${displayedAdvancePct.toLocaleString('th-TH', { maximumFractionDigits: 2 })}%` }]
-                              : ADVANCE_PCT_OPTIONS}
-                            onChange={(v?: number) => {
-                              const pct = Number(v) || 0
+                          <AutoComplete
+                            style={{ width: '100%' }}
+                            options={ADVANCE_PCT_OPTIONS}
+                            filterOption={false}
+                            value={advancePctText ?? (advancePctShown > 0 ? String(advancePctShown) : '')}
+                            onChange={(text?: string) => {
+                              // Digits with up to 2 decimals, never above 100.
+                              let t = (String(text ?? '').replace(/[^0-9.]/g, '').match(/^\d*(\.\d{0,2})?/) ?? [''])[0]
+                              if (Number(t) > 100) t = '100'
+                              const pct = Number(t) || 0
+                              setAdvancePctText(t)
                               advanceTypedRef.current = false
                               form.setFieldsValue({
                                 advance_deduct_pct: pct,
                                 advance_deduct_amount: calcAdvanceAmount(contractBase, pct),
                               })
                             }}
-                          />
+                            onBlur={() => setAdvancePctText(null)}
+                          >
+                            <Input style={fieldStyle} suffix="%" inputMode="decimal" placeholder="0" />
+                          </AutoComplete>
                         </Form.Item>
                       </Col>
                       <Col {...FIELD_SPAN}>
@@ -1141,6 +1153,7 @@ const WorkOrderCreatePage: React.FC = () => {
                             parser={(t) => Number((t ?? '').replace(/,/g, ''))}
                             onChange={(v) => {
                               const amount = Number(v) || 0
+                              setAdvancePctText(null)
                               advanceTypedRef.current = true
                               form.setFieldsValue({
                                 advance_deduct_amount: amount,
@@ -1200,13 +1213,21 @@ const WorkOrderCreatePage: React.FC = () => {
                       </Form.Item>
                     </Col>
                   </Row>
-                  <Card title="8.1 ปรับวันละ 1.00% ของมูลค่างาน" size="small" style={{ ...subCardStyle, marginTop: 8 }}>
-                    <Form.Item name="has_penalty" style={{ marginBottom: 0 }}>
-                      <Radio.Group>
-                        <Radio value={true}>มี</Radio>
-                        <Radio value={false}>ไม่มี</Radio>
-                      </Radio.Group>
-                    </Form.Item>
+                  <Card title={`8.1 ปรับวันละ ${formatWOPenaltyPct(hasPenalty, penaltyPct)}% ของมูลค่างาน`} size="small" style={{ ...subCardStyle, marginTop: 8 }}>
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+                      <Form.Item name="has_penalty" style={{ marginBottom: 0 }}>
+                        {/* A change of choice clears the %, so a value stored while there was no penalty never reappears. */}
+                        <Radio.Group onChange={() => form.setFieldValue('penalty_pct_per_day', undefined)}>
+                          <Radio value={true}>มี</Radio>
+                          <Radio value={false}>ไม่มี</Radio>
+                        </Radio.Group>
+                      </Form.Item>
+                      {hasPenalty && (
+                        <Form.Item name="penalty_pct_per_day" style={{ marginBottom: 0 }} rules={[{ required: true, message: 'กรุณาระบุ % ค่าปรับต่อวัน' }]}>
+                          <InputNumber style={{ ...fieldStyle, width: 160 }} min={0.01} max={100} precision={2} placeholder="0.00" addonAfter="% ต่อวัน" />
+                        </Form.Item>
+                      )}
+                    </div>
                   </Card>
                   <Card size="small" style={{ ...subCardStyle, marginBottom: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -1215,6 +1236,10 @@ const WorkOrderCreatePage: React.FC = () => {
                         <InputNumber style={{ ...fieldStyle, width: 100 }} min={0} max={99} precision={0} />
                       </Form.Item>
                       <span style={{ fontWeight: 600 }}>ปี</span>
+                      <Form.Item name="warranty_months" noStyle>
+                        <InputNumber style={{ ...fieldStyle, width: 100 }} min={0} max={11} precision={0} />
+                      </Form.Item>
+                      <span style={{ fontWeight: 600 }}>เดือน</span>
                     </div>
                   </Card>
                 </Card>

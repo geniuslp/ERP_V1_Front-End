@@ -13,7 +13,7 @@ import WOStatusBadge from '@/components/workOrder/WOStatusBadge'
 import WOEditApprovedButton from '@/components/workOrder/WOEditApprovedButton'
 import WorkOrderPrintTrigger from '@/components/workOrder/WorkOrderPrintTrigger'
 import { formatPoNoWithRevision } from '@/utils/poNo'
-import { WO_CONTRACT_TYPE_LABEL, WO_CONTRACT_DESCRIPTION_LABEL, formatWorkSystem, formatWOProject } from '@/types/workOrder'
+import { WO_CONTRACT_TYPE_LABEL, WO_CONTRACT_DESCRIPTION_LABEL, formatWorkSystem, formatWOProject, formatWOPenaltyPct, formatWOWarranty } from '@/types/workOrder'
 import { useJobTypeNames } from '@/hooks/useJobTypeNames'
 import type { WorkOrder, WorkOrderLine } from '@/types/workOrder'
 import { calcDisc } from '@/utils/poCalc'
@@ -286,8 +286,8 @@ const WorkOrderDetailPage: React.FC = () => {
           <Descriptions.Item label="วันที่เริ่มงาน">{dateFmt(wo.start_date)}</Descriptions.Item>
           <Descriptions.Item label="ระยะเวลา">{wo.duration_days != null ? `${wo.duration_days} วัน` : '—'}</Descriptions.Item>
           <Descriptions.Item label="วันที่สิ้นสุด">{dateFmt(wo.end_date)}</Descriptions.Item>
-          <Descriptions.Item label="ค่าปรับ">{wo.has_penalty ? 'ปรับวันละ 1.00% ของมูลค่างาน' : 'ไม่มี'}</Descriptions.Item>
-          <Descriptions.Item label="ประกันผลงาน">{wo.warranty_years ? `${wo.warranty_years} ปี` : '—'}</Descriptions.Item>
+          <Descriptions.Item label="ค่าปรับ">{`ปรับวันละ ${formatWOPenaltyPct(wo.has_penalty, wo.penalty_pct_per_day)}% ของมูลค่างาน`}</Descriptions.Item>
+          <Descriptions.Item label="ประกันผลงาน">{formatWOWarranty(wo.warranty_years, wo.warranty_months)}</Descriptions.Item>
         </Descriptions>
       </Card>
 
