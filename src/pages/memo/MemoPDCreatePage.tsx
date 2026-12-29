@@ -625,7 +625,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   // the items tab keeps its own buttons usable in view mode (rows can still be opened), so it ignores the form-level disable
   const itemsTab = (
     <ConfigProvider componentDisabled={false}>
-      <MemoPDItemsTab items={items} onChange={setItems} readOnly={viewOnly} bomOnly={bomOnly} onRemoveRejected={canRemoveRejected ? removeRejected : undefined} deptEditable={showDecision} icEditable={canFillIc} />{viewOnly ? viewBar : actionBar}
+      <MemoPDItemsTab items={items} onChange={setItems} readOnly={viewOnly} bomOnly={bomOnly} onRemoveRejected={canRemoveRejected ? removeRejected : undefined} deptEditable={showDecision} icEditable={canFillIc} />{attachCard}{viewOnly ? viewBar : actionBar}
     </ConfigProvider>
   )
 
