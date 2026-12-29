@@ -16,7 +16,7 @@ import { useAppSelector } from '@/store'
 import type { Memo, MemoStatus } from '@/types'
 import { ROW_TINT_CLASS, ROW_TINT_SWATCH } from '@/constants/rowTint'
 import RowTintLegend from '@/components/common/RowTintLegend'
-import DateTimeText from '@/components/common/DateTimeText'
+import DateTimeText, { formatDate } from '@/components/common/DateTimeText'
 import ResponsiveTable from '@/components/common/ResponsiveTable'
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL
@@ -51,6 +51,7 @@ const REQUESTED_BY_COLUMN_DEFAULT_WIDTH = 140
 const APPROVER_COLUMN_DEFAULT_WIDTH = 140
 const APPROVED_AT_COLUMN_DEFAULT_WIDTH = 150
 const CREATED_AT_COLUMN_DEFAULT_WIDTH = 120
+const DELIVERY_DATE_COLUMN_DEFAULT_WIDTH = 130
 const ACTIONS_COLUMN_DEFAULT_WIDTH = 140
 
 // Same react-resizable pattern as POStatusPage.tsx / PRStatusPage.tsx — only
@@ -113,6 +114,7 @@ const mapMemo = (m: any): Memo => ({
   createdAt:    m.created_at      ?? m.createdAt     ?? '',
   updatedAt:    m.updated_at      ?? m.updatedAt     ?? '',
   approvedAt:   m.approved_at     ?? m.approvedAt    ?? null,
+  siteDeliveryDate: m.site_delivery_date ?? m.siteDeliveryDate ?? null,
 })
 
 const MemoListPage: React.FC = () => {
@@ -168,6 +170,10 @@ const MemoListPage: React.FC = () => {
   }
   const handleCreatedAtColResize = (_e: React.SyntheticEvent, data: ResizeCallbackData) => {
     setCreatedAtColWidth(data.size.width)
+  }
+  const [deliveryDateColWidth, setDeliveryDateColWidth] = useState(DELIVERY_DATE_COLUMN_DEFAULT_WIDTH)
+  const handleDeliveryDateColResize = (_e: React.SyntheticEvent, data: ResizeCallbackData) => {
+    setDeliveryDateColWidth(data.size.width)
   }
   const handleActionsColResize = (_e: React.SyntheticEvent, data: ResizeCallbackData) => {
     setActionsColWidth(data.size.width)
@@ -318,6 +324,17 @@ const MemoListPage: React.FC = () => {
         onResize: handleCreatedAtColResize,
       }),
       render: (val: string) => <DateTimeText value={val} />,
+    },
+    {
+      title: 'Delivery Date',
+      dataIndex: 'siteDeliveryDate',
+      key: 'siteDeliveryDate',
+      width: deliveryDateColWidth,
+      onHeaderCell: () => ({
+        width: deliveryDateColWidth,
+        onResize: handleDeliveryDateColResize,
+      }),
+      render: (val?: string | null) => formatDate(val) || <span style={{ color: '#9ca3af' }}>—</span>,
     },
     {
       title: 'Edit By',
@@ -513,7 +530,7 @@ const MemoListPage: React.FC = () => {
           components={{ header: { cell: ResizableTitle } }}
           dataSource={canFlag && flaggedOnly ? data.filter((m) => (m as any).isFlagged) : data}
           size="small"
-          scroll={{ x: 1700 }}
+          scroll={{ x: 1830 }}
           rowClassName={(record) => getRowClassName(record)}
           pagination={{
             pageSizeOptions: ['10', '20', '50'],
