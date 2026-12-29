@@ -22,6 +22,7 @@ const MemoDetailPage = lazy(() => import('@/pages/memo/MemoDetailPage'))
 const MemoCreateEditPage = lazy(() => import('@/pages/memo/MemoCreateEditPage'))
 const MemoPDCreatePage = lazy(() => import('@/pages/memo/MemoPDCreatePage'))
 const MemoPDListPage = lazy(() => import('@/pages/memo/MemoPDListPage'))
+const ProductStatusPage = lazy(() => import('@/pages/memo/MemoPDListPage').then((m) => ({ default: m.ProductStatusPage })))
 const PRCreatePage = lazy(() => import('@/pages/pr/PRCreatePage'))
 const PRStatusPage = lazy(() => import('@/pages/pr/PRStatusPage'))
 const PRDetailPage = lazy(() => import('@/pages/pr/PRDetailPage'))
@@ -148,6 +149,9 @@ const AppRoutes: React.FC = () => (
               } />
               <Route path="/memo-pd" element={
                 <RequirePermission menuCode="MENU_MEMO_PD_LIST" action="read"><MemoPDListPage /></RequirePermission>
+              } />
+              <Route path="/memo-pd/product-status" element={
+                <RequirePermission menuCode="MENU_MEMO_PD_STATUS" action="read"><ProductStatusPage /></RequirePermission>
               } />
               <Route path="/memo-pd/approval" element={
                 <RequirePermission menuCode="MENU_MEMO_PD_APPROVAL" action="read"><MemoPDListPage approval /></RequirePermission>

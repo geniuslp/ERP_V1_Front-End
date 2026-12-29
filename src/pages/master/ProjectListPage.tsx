@@ -97,6 +97,7 @@ const mapProject = (raw: any): Project => ({
   voAmount:     raw.vo_amount ?? 0,
   contractAmount: raw.contract_amount,
   costAmount:   raw.cost_amount,
+  budgetCurrency: raw.budget_currency,
   projectKind:  raw.project_kind,
   projectTier:  raw.project_tier ?? null,
   consultantName: raw.consultant_name,
@@ -170,6 +171,9 @@ interface ParsedRow {
 }
 
 const isBlank = (v: string) => v.trim() === ''
+// unit of มูลค่าโครงการ: a VO project shows vo_amount, which has no currency choice (baht)
+const valueUnit = (p: { projectKind?: string; budgetCurrency?: string }) => (p.projectKind !== 'VO' && p.budgetCurrency === 'USD' ? 'USD' : 'บาท')
+
 const REQUIRED_FIELDS = ['project_name', 'budget_amount'] as const
 
 // Mirrors the backend's same toggle exactly — customer_code / job_code
@@ -512,7 +516,7 @@ const ProjectListPage: React.FC = () => {
       align: 'right' as const,
       // VO projects carry their value in vo_amount, so show that instead.
       render: (val: number, record: Project) =>
-        `${((record.projectKind === 'VO' ? record.voAmount : val) ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท`,
+        `${((record.projectKind === 'VO' ? record.voAmount : val) ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })} ${valueUnit(record)}`,
     },
     {
       title: 'Tier',
@@ -652,7 +656,7 @@ const ProjectListPage: React.FC = () => {
                         <span style={{ color: '#6b7280' }}>ที่เกี่ยวข้อง</span>
                         <span style={{ wordBreak: 'break-word' }}>{r.relatedUsernames || '-'}</span>
                         <span style={{ color: '#6b7280' }}>มูลค่า</span>
-                        <span>{`${((r.projectKind === 'VO' ? r.voAmount : r.budgetAmount) ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })} บาท`}</span>
+                        <span>{`${((r.projectKind === 'VO' ? r.voAmount : r.budgetAmount) ?? 0).toLocaleString('th-TH', { minimumFractionDigits: 2 })} ${valueUnit(r)}`}</span>
                         <span style={{ color: '#6b7280' }}>Tier</span>
                         <span>{formatProjectTier(r.projectTier)}</span>
                         <span style={{ color: '#6b7280' }}>ระยะเวลา</span>

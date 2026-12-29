@@ -10,6 +10,8 @@ import { useAppSelector } from '@/store'
 import { formatApproverOption } from '@/utils/formatApproverOption'
 import { VO_NAME_PREFIX, buildVoName, stripVoPrefix } from '@/constants/projectName'
 
+const CURRENCY_OPTIONS = [{ value: 'THB', label: 'THB' }, { value: 'USD', label: 'USD' }]
+
 const BASE_URL = (import.meta as any).env?.VITE_API_URL
 
 // GET /master/job-types -> [{ job_code, job_name, needs_share }]
@@ -244,6 +246,8 @@ const ProjectCreateEditPage: React.FC = () => {
           vo_amount: p.vo_amount ?? 0,
           contract_amount: p.contract_amount ?? 0,
           cost_amount: p.cost_amount ?? 0,
+          budget_currency: p.budget_currency ?? 'THB',
+          cost_currency: p.cost_currency ?? 'THB',
           project_kind: p.project_kind ?? 'NEW',
           date_range: p.start_date && p.end_date
             ? [dayjs(p.start_date), dayjs(p.end_date)]
@@ -318,6 +322,8 @@ const ProjectCreateEditPage: React.FC = () => {
       // No longer an input on this form; pass the loaded value through so it is not reset to 0.
       contract_amount: form.getFieldValue('contract_amount') ?? 0,
       cost_amount:   values.cost_amount ?? 0,
+      budget_currency: values.budget_currency ?? 'THB',
+      cost_currency:   values.cost_currency ?? 'THB',
       project_kind:  values.project_kind ?? 'NEW',
       start_date:    startDate ? startDate.format('YYYY-MM-DD') : undefined,
       end_date:      endDate ? endDate.format('YYYY-MM-DD') : undefined,
@@ -396,7 +402,7 @@ const ProjectCreateEditPage: React.FC = () => {
         ]}
       />
 
-      <Form autoComplete="off" form={form} layout="vertical" initialValues={{ status: 'ACTIVE', budget_amount: 0 as number, vo_amount: 0 as number, contract_amount: 0 as number, cost_amount: 0 as number, project_kind: 'NEW' }}>
+      <Form autoComplete="off" form={form} layout="vertical" initialValues={{ budget_currency: 'THB', cost_currency: 'THB', status: 'ACTIVE', budget_amount: 0 as number, vo_amount: 0 as number, contract_amount: 0 as number, cost_amount: 0 as number, project_kind: 'NEW' }}>
         <Card title={<span style={cardTitleStyle}>ข้อมูลโครงการ</span>} style={cardStyle} loading={loading}>
           <Row gutter={16}>
             <Col md={12} xs={24}>
@@ -513,12 +519,17 @@ const ProjectCreateEditPage: React.FC = () => {
             <Col md={12} xs={24}>
               <Form.Item label="มูลค่าสัญญา" name="budget_amount">
                 <InputNumber
+                  addonAfter={
+                    <Form.Item name="budget_currency" noStyle>
+                      <Select style={{ width: 82 }} options={CURRENCY_OPTIONS} />
+                    </Form.Item>
+                  }
                   style={{ width: '100%' }}
                   min={0 as number}
                   step={1000}
                   precision={2}
-                  formatter={(v) => `฿ ${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                  parser={(v) => (v ? Number(v.replace(/[฿,\s]/g, '')) : 0)}
+                  formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                  parser={(v) => (v ? Number(v.replace(/[,\s]/g, '')) : 0)}
                   placeholder="0.00"
                 />
               </Form.Item>
@@ -531,12 +542,17 @@ const ProjectCreateEditPage: React.FC = () => {
             <Col md={12} xs={24}>
               <Form.Item label="มูลค่าต้นทุน" name="cost_amount">
                 <InputNumber
+                  addonAfter={
+                    <Form.Item name="cost_currency" noStyle>
+                      <Select style={{ width: 82 }} options={CURRENCY_OPTIONS} />
+                    </Form.Item>
+                  }
                   style={{ width: '100%' }}
                   min={0 as number}
                   step={1000}
                   precision={2}
-                  formatter={(v) => `฿ ${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                  parser={(v) => (v ? Number(v.replace(/[฿,\s]/g, '')) : 0)}
+                  formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+                  parser={(v) => (v ? Number(v.replace(/[,\s]/g, '')) : 0)}
                   placeholder="0.00"
                 />
               </Form.Item>

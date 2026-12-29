@@ -32,6 +32,7 @@ export interface Project {
   voAmount: number
   contractAmount?: number
   costAmount?: number
+  budgetCurrency?: 'THB' | 'USD'
   projectTier?: number | null
   // "ประเภทโครงการ": NEW = โครงการใหม่, VO = งานเพิ่ม
   projectKind?: 'NEW' | 'VO'

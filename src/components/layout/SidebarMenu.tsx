@@ -56,6 +56,7 @@ const subIconMap: Record<string, React.ReactNode> = {
   MENU_MEMO_LIST: <SearchOutlined />,
   MENU_MEMO_CREATE: <PlusOutlined />,
   MENU_MEMO_APPROVAL: <CheckCircleOutlined />,
+  MENU_MEMO_PD_STATUS: <SearchOutlined />,
   MENU_PR_CREATE: <PlusOutlined />,
   MENU_PR_STATUS: <SearchOutlined />,
   MENU_PR_HISTORY: <HistoryOutlined />,
