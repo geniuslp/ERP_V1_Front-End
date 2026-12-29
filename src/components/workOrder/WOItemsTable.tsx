@@ -1,4 +1,4 @@
-import { formatMoney } from '@/utils/formatMoney'
+import { formatMoney, blankZero, blankZeroGrouped } from '@/utils/formatMoney'
 import React, { useState } from 'react'
 import { Table, Button, InputNumber, Input, Space, Select, Tooltip, Badge } from 'antd'
 import { DeleteOutlined, PlusOutlined, CalculatorOutlined, LeftOutlined, RightOutlined, SearchOutlined, FileTextOutlined } from '@ant-design/icons'
@@ -169,6 +169,8 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
               min={0}
               max={rowDiscType === 'pct' ? 100 : undefined}
               value={r.disc ?? 0}
+              formatter={blankZero}
+              placeholder="0"
               style={{ width: '60%' }}
               onChange={(v) => updateItem(r.key, 'disc', v ?? 0)}
             />
@@ -323,6 +325,8 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
           min={0}
           status={r.qty > 0 ? undefined : 'error'}
           value={r.qty}
+          formatter={blankZero}
+          placeholder="0"
           style={{ width: '100%' }}
           onChange={(v) => updateItem(r.key, 'qty', v ?? 0)}
         />
@@ -360,7 +364,8 @@ const WOItemsTable: React.FC<WOItemsTableProps> = ({
           status={r.unit_price > 0 ? undefined : 'error'}
           value={r.unit_price}
           style={{ width: '100%' }}
-          formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+          formatter={blankZeroGrouped}
+          placeholder="0"
           onChange={(v) => updateItem(r.key, 'unit_price', v ?? 0)}
         />
       ),

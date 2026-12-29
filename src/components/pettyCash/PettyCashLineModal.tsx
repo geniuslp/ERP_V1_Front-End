@@ -545,7 +545,7 @@ const PettyCashLineModal: React.FC<Props> = ({
       controls={false}
       style={{ width: '100%', maxWidth: 260 }}
       formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-      parser={(v) => Number((v ?? '').replace(/,/g, '')) as any}
+      parser={(v) => (v ?? '').replace(/,/g, '') as any}
     />
   </Form.Item>
   )
@@ -708,7 +708,7 @@ const PettyCashLineModal: React.FC<Props> = ({
                 style={{ width: '100%', maxWidth: 260 }}
                 placeholder="0.00"
                 formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                parser={(v) => Number((v ?? '').replace(/,/g, '')) as any}
+                parser={(v) => (v ?? '').replace(/,/g, '') as any}
               />
             </Form.Item>
           </Col>
@@ -825,7 +825,7 @@ const PettyCashLineModal: React.FC<Props> = ({
                       onChange={(v) => setVatManual(v == null ? null : Number(v))}
                       style={{ width: '100%' }}
                       formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                      parser={(v) => Number((v ?? '').replace(/,/g, '')) as any}
+                      parser={(v) => (v ?? '').replace(/,/g, '') as any}
                     />
                   </Form.Item>
                 </Col>
@@ -914,7 +914,7 @@ const PettyCashLineModal: React.FC<Props> = ({
                       onChange={(v) => setWhtManual(v == null ? null : Number(v))}
                       style={{ width: '100%' }}
                       formatter={(v) => `${v ?? ''}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
-                      parser={(v) => Number((v ?? '').replace(/,/g, '')) as any}
+                      parser={(v) => (v ?? '').replace(/,/g, '') as any}
                     />
                   </Form.Item>
                 </Col>

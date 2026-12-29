@@ -1,4 +1,4 @@
-import { formatMoney } from '@/utils/formatMoney'
+import { formatMoney, blankZero, blankZeroGrouped } from '@/utils/formatMoney'
 import React, { useEffect, useState } from 'react'
 import { Table, Button, InputNumber, Input, Space, Tag, Tooltip, Badge, Select, Spin, Modal, DatePicker, Checkbox, message } from 'antd'
 import ConfirmDeleteButton from '@/components/common/ConfirmDeleteButton'
@@ -515,6 +515,8 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
               min={0}
               max={rowDiscType === 'pct' ? 100 : undefined}
               value={r.disc ?? 0}
+              formatter={blankZero}
+              placeholder="0"
               style={{ width: '60%' }}
               onChange={(v) => updateItem(r.key, 'disc', v ?? 0)}
             />
@@ -560,6 +562,8 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
             min={0}
             max={100}
             value={r.disc2 ?? 0}
+            formatter={blankZero}
+            placeholder="0"
             addonAfter="%"
             style={{ width: '100%' }}
             onChange={(v) => updateItem(r.key, 'disc2', v ?? 0)}
@@ -584,6 +588,8 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
             min={0}
             max={100}
             value={r.disc3 ?? 0}
+            formatter={blankZero}
+            placeholder="0"
             addonAfter="%"
             style={{ width: '100%' }}
             onChange={(v) => updateItem(r.key, 'disc3', v ?? 0)}
@@ -764,6 +770,8 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
             max={max}
             status={r.qty > 0 && !overMax ? undefined : 'error'}
             value={r.qty}
+            formatter={blankZero}
+            placeholder="0"
             style={{ width: '100%' }}
             onChange={(v) => updateItem(r.key, 'qty', v ?? 0)}
           />
@@ -793,7 +801,8 @@ const POItemsTable: React.FC<POItemsTableProps> = ({
             status={r.unit_price > 0 ? undefined : 'error'}
             value={r.unit_price}
             style={{ width: '100%' }}
-            formatter={(v) => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}
+            formatter={blankZeroGrouped}
+            placeholder="0"
             onChange={(v) => updateItem(r.key, 'unit_price', v ?? 0)}
           />
           <Tooltip title="ดูราคาที่เคยซื้อล่าสุด">

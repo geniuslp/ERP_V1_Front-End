@@ -572,6 +572,14 @@ const PRCreatePage: React.FC = () => {
         return
       }
 
+      // A new line may be empty (0) while being typed, but cannot be saved that way.
+      const zeroQty = lineItems.findIndex((item) => !item.isExisting && !(item.qtyPR > 0))
+      if (zeroQty >= 0) {
+        message.error(`กรุณากรอกจำนวนของรายการที่ ${zeroQty + 1}`)
+        setSubmitting(false)
+        return
+      }
+
       // 1. Upload newly-added files.
       const uploadedFiles: UploadedFile[] = []
       for (const f of attachmentsRef.current) {

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
+import { blankZero } from '@/utils/formatMoney'
 import { Card, Table, Button, Input, InputNumber, Space, message, Spin, Switch, Tooltip, Badge, Modal } from 'antd'
 import { PlusOutlined, SearchOutlined, DeleteOutlined, CloseCircleFilled, FileTextOutlined } from '@ant-design/icons'
 import ConfirmDeleteButton from '@/components/common/ConfirmDeleteButton'
@@ -559,10 +560,13 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
         ) : (
           <InputNumber
             size="small"
-            min={r.isExisting ? 0 : 1}
+            min={0}
+            status={r.qtyPR > 0 || r.isExisting ? undefined : 'error'}
             value={r.qtyPR}
+            formatter={blankZero}
+            placeholder="0"
             style={{ width: '100%' }}
-            onChange={(v) => updateItem(r.key, 'qtyPR', r.isExisting ? (v ?? 0) : (v || 1))}
+            onChange={(v) => updateItem(r.key, 'qtyPR', v ?? 0)}
           />
         ),
     },
