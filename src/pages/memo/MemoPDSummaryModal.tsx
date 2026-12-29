@@ -12,7 +12,7 @@ import MemoPDSummaryPrint, { type MemoPDSummaryData, type MemoPDSummaryRow } fro
 
 const BASE_URL = (import.meta as any).env?.VITE_API_URL
 
-interface Doc { id: number; memo_pd_no: string; project_code: string; project_name?: string | null; job_code?: string | null }
+interface Doc { id: number; memo_pd_no: string; project_code: string; project_name?: string | null; job_code?: string | null; job_ref?: string | null }
 
 const num = (n: number) => n.toLocaleString('th-TH', { maximumFractionDigits: 4 })
 
@@ -86,7 +86,8 @@ const buildSummary = (docs: any[], byMemo = false): MemoPDSummaryData => {
       scrapPlan: showByUnit(g.scrapPlan), scrapQty: showByUnit(g.scrapQty),
     }))
   const projects = new Set(docs.map((d) => (d.project_name ? `${d.project_code} — ${d.project_name}` : d.project_code)))
-  return { byMemo, projects: [...projects].join(', '), memoNos: docs.map((d) => d.memo_pd_no).join(', '), rows,
+  const jobNos = [...new Set(docs.map((d) => d.job_ref).filter(Boolean))].join(', ')
+  return { byMemo, projects: [...projects].join(', '), jobNos, memoNos: docs.map((d) => d.memo_pd_no).join(', '), rows,
     sign: {
       requesterName: shared(docs, (d) => d.delivery_place), // delivery_place holds ผู้ขอผลิตชิ้นงาน
       preparedBy: shared(docs, (d) => d.requested_by_name),

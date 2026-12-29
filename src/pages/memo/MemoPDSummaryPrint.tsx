@@ -36,6 +36,7 @@ export interface MemoPDSummaryData {
   sign: MemoPDSummarySign
   byMemo?: boolean
   projects: string
+  jobNos: string
   memoNos: string
   rows: MemoPDSummaryRow[]
   totals: Pick<MemoPDSummaryRow, 'scrapPlan' | 'scrapQty'> // "รวม" line under the last row
@@ -72,10 +73,10 @@ const CSS = `
   .mps-c{text-align:center;}
 `
 
-// ลำดับ | Memo no. | รายละเอียด | ปริมาณรวม | หน่วย | scrap ประเมิน | scrap จริง (ในระบบ, นอกระบบ: เว้นให้เขียนเอง) | แผนก
+// ลำดับ | รายละเอียด | ปริมาณรวม | หน่วย | scrap ประเมิน | scrap จริง (ในระบบ, นอกระบบ: เว้นให้เขียนเอง) | แผนก
 const COLS = (
   <colgroup>
-    <col style={{ width: '11mm' }} /><col style={{ width: '38mm' }} /><col />
+    <col style={{ width: '11mm' }} /><col />
     <col style={{ width: '20mm' }} /><col style={{ width: '16mm' }} />
     <col style={{ width: '30mm' }} /><col style={{ width: '24mm' }} /><col style={{ width: '24mm' }} />
     <col style={{ width: '38mm' }} />
@@ -84,7 +85,7 @@ const COLS = (
 const HEAD_ROW = (
   <>
     <tr>
-      <th rowSpan={2}>ลำดับ</th><th rowSpan={2}>Memo PD No.</th><th rowSpan={2}>รายละเอียด</th>
+      <th rowSpan={2}>ลำดับ</th><th rowSpan={2}>รายละเอียด</th>
       <th rowSpan={2}>ปริมาณ<br />รวม</th><th rowSpan={2}>หน่วย</th>
       <th rowSpan={2}>ปริมาณ Scrap<br />ตามประเมิน</th>
       <th colSpan={2}>ปริมาณ Scrap จริง</th>
@@ -113,7 +114,7 @@ const Head = ({ data, pageNum, totalPages }: { data: MemoPDSummaryData; pageNum:
       </div>
     </div>
     <div className="mps-info">
-      <div><b>โครงการ :</b> {data.projects || '-'}</div>
+      <div><b>โครงการ :</b> {data.projects || '-'}<b style={{ marginLeft: '10mm', minWidth: 0 }}>Job No :</b> {data.jobNos || '-'}</div>
       <div><b>Memo PD No :</b> {data.memoNos || '-'}</div>
     </div>
   </>
@@ -124,7 +125,6 @@ const RowByMemo = ({ r, noSpan }: { r: MemoPDSummaryRow; noSpan: number }) => (
   <>
     <tr>
       {noSpan > 0 && <td className="mps-c" rowSpan={noSpan}>{r.no}</td>}
-      <td>{r.memoNos[0]}</td>
       <td>{r.desc}</td>
       <td className="mps-r">{r.qty}</td>
       <td className="mps-c">{r.unit}</td>
@@ -135,7 +135,7 @@ const RowByMemo = ({ r, noSpan }: { r: MemoPDSummaryRow; noSpan: number }) => (
     </tr>
     {r.memoTotal && (
       <tr style={{ fontWeight: 700, background: '#f3f4f6' }}>
-        <td className="mps-c" colSpan={5}>รวม {r.memoNos[0]}</td>
+        <td className="mps-c" colSpan={4}>รวม {r.memoNos[0]}</td>
         <td className="mps-r">{r.memoTotal.scrapPlan}</td>
         <td className="mps-r">{r.memoTotal.scrapQty}</td>
         <td />
@@ -146,31 +146,22 @@ const RowByMemo = ({ r, noSpan }: { r: MemoPDSummaryRow; noSpan: number }) => (
 )
 
 const Row = ({ r }: { r: MemoPDSummaryRow }) => (
-  <>
-    {r.memoNos.map((memoNo, i) => (
-      <tr key={memoNo}>
-        {i === 0 && <td className="mps-c" rowSpan={r.memoNos.length}>{r.no}</td>}
-        <td>{memoNo}</td>
-        {i === 0 && (
-          <>
-            <td rowSpan={r.memoNos.length}>{r.desc}</td>
-            <td className="mps-r" rowSpan={r.memoNos.length}>{r.qty}</td>
-            <td className="mps-c" rowSpan={r.memoNos.length}>{r.unit}</td>
-            <td className="mps-r" rowSpan={r.memoNos.length}>{r.scrapPlan}</td>
-            <td className="mps-r" rowSpan={r.memoNos.length}>{r.scrapQty}</td>
-            <td rowSpan={r.memoNos.length} />
-            <td rowSpan={r.memoNos.length}>{r.dept}</td>
-          </>
-        )}
-      </tr>
-    ))}
-  </>
+  <tr>
+    <td className="mps-c">{r.no}</td>
+    <td>{r.desc}</td>
+    <td className="mps-r">{r.qty}</td>
+    <td className="mps-c">{r.unit}</td>
+    <td className="mps-r">{r.scrapPlan}</td>
+    <td className="mps-r">{r.scrapQty}</td>
+    <td />
+    <td>{r.dept}</td>
+  </tr>
 )
 
 // "รวม" spans ลำดับ … หน่วย; the three weight columns are summed per unit
 const Total = ({ t }: { t: MemoPDSummaryData['totals'] }) => (
   <tr style={{ fontWeight: 700 }}>
-    <td className="mps-c" colSpan={5}>รวม</td>
+    <td className="mps-c" colSpan={4}>รวม</td>
     <td className="mps-r">{t.scrapPlan}</td>
     <td className="mps-r">{t.scrapQty}</td>
     <td />
