@@ -71,7 +71,7 @@ interface InitialPRItem {
 
 interface PRItemsTableProps {
   readonly?: boolean
-  onItemsChange?: (items: { mat_code: string; qty_requested: number; qty_to_order: number; cost_subgroup_id: number | null; deductStock: boolean; remarks: string; memo_line_id: number | null; memo_pd_item_id: number | null }[]) => void
+  onItemsChange?: (items: { mat_code: string; qty_requested: number; qty_to_order: number; cost_subgroup_id: number | null; deductStock: boolean; remarks: string; memo_line_id: number | null; memo_pd_item_id: number | null; isExisting: boolean }[]) => void
   // Edit mode: seed the table from an existing PR's lines. Only applied once
   // per array identity — the parent should set this from its own fetch effect
   // exactly once, not recompute it on every render.
@@ -259,6 +259,7 @@ const PRItemsTable = forwardRef<PRItemsTableHandle, PRItemsTableProps>(({
       remarks: i.remark,
       memo_line_id: i.memoLineId ?? null,
       memo_pd_item_id: i.memoPdItemId ?? null,
+      isExisting: !!i.isExisting,
     })))
   }, [items])
   const [pickerOpen, setPickerOpen] = useState(false)

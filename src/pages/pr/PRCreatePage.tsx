@@ -573,7 +573,7 @@ const PRCreatePage: React.FC = () => {
       }
 
       // A new line may be empty (0) while being typed, but cannot be saved that way.
-      const zeroQty = lineItems.findIndex((item) => !item.isExisting && !(item.qtyPR > 0))
+      const zeroQty = lineItems.findIndex((item) => !item.isExisting && !(item.qty_requested > 0))
       if (zeroQty >= 0) {
         message.error(`กรุณากรอกจำนวนของรายการที่ ${zeroQty + 1}`)
         setSubmitting(false)
