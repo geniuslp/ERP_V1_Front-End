@@ -6,7 +6,7 @@ import { formatNote, type NoteLine } from '@/utils/formatNote'
 import logo from '@/components/asset/Genius Logo-01.jpg'
 import { numberToThaiText } from '@/utils/thaiBahtText'
 import SignerId from '@/components/print/SignerId'
-import { WO_CONTRACT_DESCRIPTION_LABEL, WO_CONTRACT_TYPE_LABEL, formatWorkSystem, formatWOProject, formatWOPenaltyPct, formatWOWarranty } from '@/types/workOrder'
+import { WO_CONTRACT_DESCRIPTION_LABEL, WO_CONTRACT_TYPE_LABEL, formatWorkSystem, formatWOProject, formatWOPenalty, formatWOWarranty } from '@/types/workOrder'
 import type { WorkOrder } from '@/types/workOrder'
 import { useJobTypeNames } from '@/hooks/useJobTypeNames'
 import { formatPoNoWithRevision } from '@/utils/poNo'
@@ -301,7 +301,7 @@ const NumberedFieldsInner = ({ data, jobNames }: { data: WOPrintDataLite; jobNam
       <tr>
         <td />
         <td colSpan={2} />
-        <td className="sub">8.1 เบี้ยปรับ ปรับวันละ {formatWOPenaltyPct(data.has_penalty, data.penalty_pct_per_day)}% ของมูลค่างาน</td>
+        <td className="sub">8.1 เบี้ยปรับ {formatWOPenalty(data.has_penalty, data.penalty_pct_per_day, data.penalty_unit)}</td>
       </tr>
       <tr>
         <td />

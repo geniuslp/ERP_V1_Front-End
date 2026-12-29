@@ -36,9 +36,19 @@ export const formatWorkSystem = (v: unknown, names: Record<string, string> = {})
 
 // Project is either an existing project (project_code + joined project_name) or free text
 // (project_name_text). project_scope_text is the pre-change fallback.
-// 8.1 — the % per day is typed by the user; "-" when there is no penalty.
-export const formatWOPenaltyPct = (hasPenalty?: boolean, pct?: number | null): string =>
-  hasPenalty && Number(pct) > 0 ? Number(pct).toFixed(2) : '-'
+// 8.1 — the % is typed by the user and applies per day, per month or to the contract value.
+export type WOPenaltyUnit = 'DAY' | 'MONTH' | 'CONTRACT'
+export const WO_PENALTY_UNIT_OPTIONS: { value: WOPenaltyUnit; label: string }[] = [
+  { value: 'DAY', label: '% ต่อวัน' },
+  { value: 'MONTH', label: '% ต่อเดือน' },
+  { value: 'CONTRACT', label: '% ต่อมูลค่าสัญญา' },
+]
+// The sentence shown on the form, the detail page and the printout; "-" when there is no penalty.
+export const formatWOPenalty = (hasPenalty?: boolean, pct?: number | null, unit?: WOPenaltyUnit | null): string => {
+  const p = hasPenalty && Number(pct) > 0 ? Number(pct).toFixed(2) : '-'
+  if (unit === 'CONTRACT') return `ปรับ ${p}% ของมูลค่าสัญญา`
+  return `${unit === 'MONTH' ? 'ปรับเดือนละ' : 'ปรับวันละ'} ${p}% ของมูลค่างาน`
+}
 
 // 8.2 — e.g. "6 เดือน", "1 ปี", "1 ปี 6 เดือน"; "-" when neither is set.
 export const formatWOWarranty = (years?: number | null, months?: number | null): string =>
@@ -176,6 +186,7 @@ export interface WorkOrder {
   end_date?: string
   penalty_pct_per_day?: number
   warranty_years?: number
+  penalty_unit?: WOPenaltyUnit
   warranty_months?: number // 0-11, on top of the years
   has_penalty?: boolean // 8.1 เบี้ยปรับ มี/ไม่มี — fixed 1.00% of contract value per day
   warranty_note?: string // 8.2 ประกันผลงาน (free text)

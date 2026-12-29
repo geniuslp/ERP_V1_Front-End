@@ -22,8 +22,8 @@ import WOPaymentConditionsSection, {
 import TaxSidebarPanel from '@/pages/po/components/TaxSidebarPanel'
 import { useAppSelector } from '@/store'
 import { workOrderService } from '@/services/workOrderService'
-import { WO_WORK_SYSTEM_LABEL, WO_CONTRACT_TYPE_OPTIONS, WO_CONTRACT_DESCRIPTION_LABEL, formatWOPenaltyPct } from '@/types/workOrder'
-import type { WorkOrderPayload, WorkOrderLine, WOAvailablePR, WOPRSource } from '@/types/workOrder'
+import { WO_WORK_SYSTEM_LABEL, WO_CONTRACT_TYPE_OPTIONS, WO_CONTRACT_DESCRIPTION_LABEL, WO_PENALTY_UNIT_OPTIONS, formatWOPenalty } from '@/types/workOrder'
+import type { WorkOrderPayload, WorkOrderLine, WOAvailablePR, WOPRSource, WOPenaltyUnit } from '@/types/workOrder'
 import { numberToThaiText } from '@/utils/thaiBahtText'
 import { WAREHOUSE_PROJECT_CODES } from '@/constants/warehouseProjects'
 import { useJobTypes } from '@/hooks/useJobTypeNames'
@@ -233,6 +233,7 @@ const WorkOrderCreatePage: React.FC = () => {
   const contractType: string | undefined = Form.useWatch('contract_type', form)
   const hasPenalty: boolean | undefined = Form.useWatch('has_penalty', { form, preserve: true })
   const penaltyPct: number | undefined = Form.useWatch('penalty_pct_per_day', { form, preserve: true })
+  const penaltyUnit: WOPenaltyUnit | undefined = Form.useWatch('penalty_unit', { form, preserve: true })
   const defaultWhtRate = (contractType && whtDefaults[contractType]) || 3
   const watchedHeaderWht: number | null | undefined = Form.useWatch('wht_rate', form)
   const whtHeaderOptions = [
@@ -581,6 +582,7 @@ const WorkOrderCreatePage: React.FC = () => {
       ...resolveProject(project_choice),
       // 8.1 / 8.2: send 0, not an empty value — the backend reads a missing value as 1.
       penalty_pct_per_day: v.has_penalty ? v.penalty_pct_per_day ?? 0 : 0,
+      penalty_unit: v.penalty_unit ?? 'DAY',
       warranty_years: v.warranty_years ?? 0,
       warranty_months: v.warranty_months ?? 0,
       // The backend keeps the stored link when pr_id is omitted; 0 clears it.
@@ -852,6 +854,7 @@ const WorkOrderCreatePage: React.FC = () => {
                   vat_rate: 7,
                   wht_rate: 3,
                   has_penalty: false,
+                  penalty_unit: 'DAY',
                   other_deduction_note: 'ไม่มี',
                 }}
               >
@@ -1213,7 +1216,7 @@ const WorkOrderCreatePage: React.FC = () => {
                       </Form.Item>
                     </Col>
                   </Row>
-                  <Card title={`8.1 ปรับวันละ ${formatWOPenaltyPct(hasPenalty, penaltyPct)}% ของมูลค่างาน`} size="small" style={{ ...subCardStyle, marginTop: 8 }}>
+                  <Card title={`8.1 ${formatWOPenalty(hasPenalty, penaltyPct, penaltyUnit)}`} size="small" style={{ ...subCardStyle, marginTop: 8 }}>
                     <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
                       <Form.Item name="has_penalty" style={{ marginBottom: 0 }}>
                         {/* A change of choice clears the %, so a value stored while there was no penalty never reappears. */}
@@ -1224,7 +1227,14 @@ const WorkOrderCreatePage: React.FC = () => {
                       </Form.Item>
                       {hasPenalty && (
                         <Form.Item name="penalty_pct_per_day" style={{ marginBottom: 0 }} rules={[{ required: true, message: 'กรุณาระบุ % ค่าปรับต่อวัน' }]}>
-                          <InputNumber style={{ ...fieldStyle, width: 160 }} min={0.01} max={100} precision={2} placeholder="0.00" addonAfter="% ต่อวัน" />
+                          <InputNumber
+                            style={{ ...fieldStyle, width: 290 }} min={0.01} max={100} precision={2} placeholder="0.00"
+                            addonAfter={(
+                              <Form.Item name="penalty_unit" noStyle>
+                                <Select style={{ width: 170 }} options={WO_PENALTY_UNIT_OPTIONS} />
+                              </Form.Item>
+                            )}
+                          />
                         </Form.Item>
                       )}
                     </div>
