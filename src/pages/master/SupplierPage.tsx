@@ -1,6 +1,6 @@
 import PanelTabs from '@/components/common/PanelTabs'
 import React, { useState, useEffect, useRef, useCallback } from 'react'
-import { Card, Table, Button, Modal, Form, Input, Select, Space, Tag, Popconfirm, message, Upload, Typography, Switch, Row, Col, Grid, Pagination, Empty, Spin } from 'antd'
+import { Card, Table, Button, Modal, Form, Input, Select, Space, Tag, Popconfirm, message, Upload, Typography, Switch, Row, Col, Grid, Pagination, Empty, Spin, AutoComplete } from 'antd'
 import type { UploadProps } from 'antd'
 import { PlusOutlined, EditOutlined, DeleteOutlined, DownloadOutlined, InboxOutlined, CheckOutlined, WarningOutlined, ImportOutlined, SearchOutlined, FileExcelOutlined } from '@ant-design/icons'
 import PageHeader from '@/components/common/PageHeader'
@@ -8,6 +8,8 @@ import axios from 'axios'
 import { useAppSelector } from '@/store'
 import * as XLSX from 'xlsx'
 import { PAYMENT_TERM_OPTIONS } from '@/constants/paymentTerms'
+
+const CURRENCY_OPTIONS = [{ value: 'BH' }, { value: 'USD' }]
 
 interface Supplier {
   id: number
@@ -269,6 +271,7 @@ const SupplierPage: React.FC = () => {
   const openCreate = () => {
     setEditing(null)
     form.resetFields()
+    form.setFieldsValue({ currency: 'BH' })
     setActiveTab('form')
     resetExcelState()
     setOpen(true)
@@ -615,7 +618,8 @@ const SupplierPage: React.FC = () => {
         </Col>
       </Row>
       <Form.Item name="currency" label="สกุลเงิน">
-        <Input placeholder="เช่น THB, USD" />
+        {/* pick BH / USD, or type another code */}
+        <AutoComplete options={CURRENCY_OPTIONS} filterOption={false} maxLength={10} allowClear placeholder="เลือกหรือพิมพ์สกุลเงิน" />
       </Form.Item>
       <Form.Item name="payment_terms" label="เงื่อนไขการชำระเงิน">
         <Select
@@ -829,7 +833,7 @@ const SupplierPage: React.FC = () => {
     },
     {
       title: 'สกุลเงิน', key: 'currency', width: 110,
-      render: (_: unknown, r: BulkRow) => bulkCellInput(r, 'currency', 'เช่น THB'),
+      render: (_: unknown, r: BulkRow) => bulkCellInput(r, 'currency', 'เช่น BH, USD'),
     },
     {
       title: 'พนักงานขาย', key: 'sales_person', width: 150,
