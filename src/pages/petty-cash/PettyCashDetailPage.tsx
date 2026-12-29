@@ -238,6 +238,8 @@ const PettyCashDetailPage: React.FC = () => {
             <div>
               <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{r.mat_code}</span>
               <div style={{ fontSize: 13 }}>{r.item_name}</div>
+              {/* รายละเอียดเพิ่มเติม of the line, line breaks kept as typed */}
+              {r.remarks && <div style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'pre-wrap' }}>{r.remarks}</div>}
             </div>
           ) : (
             <div style={{ fontSize: 13 }}>{r.description || r.item_name || '—'}</div>
