@@ -238,8 +238,6 @@ const PettyCashDetailPage: React.FC = () => {
             <div>
               <span style={{ fontFamily: 'monospace', fontSize: 13 }}>{r.mat_code}</span>
               <div style={{ fontSize: 13 }}>{r.item_name}</div>
-              {/* รายละเอียดเพิ่มเติม of the line, line breaks kept as typed */}
-              {r.remarks && <div style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'pre-wrap' }}>{r.remarks}</div>}
             </div>
           ) : (
             <div style={{ fontSize: 13 }}>{r.description || r.item_name || '—'}</div>
@@ -247,6 +245,14 @@ const PettyCashDetailPage: React.FC = () => {
           {r.from_po && <Tag color="blue" style={{ margin: 0 }}>เบิกจาก PO</Tag>}
         </>
       ),
+    },
+    {
+      title: 'รายละเอียดเพิ่มเติม',
+      dataIndex: 'remarks',
+      key: 'remarks',
+      width: 220,
+      // Line breaks are kept as typed.
+      render: (v?: string) => (v ? <div style={{ fontSize: 13, whiteSpace: 'pre-wrap' }}>{v}</div> : '—'),
     },
     {
       title: 'Stock อ้างอิง',
@@ -284,11 +290,11 @@ const PettyCashDetailPage: React.FC = () => {
       ),
     },
     {
-      // Reads `description`; for a line without mat_code the item cell already shows it, so show remarks instead.
+      // Reads `description`; for a line without mat_code the item cell already shows it.
       title: 'รายละเอียด',
       dataIndex: 'description',
       key: 'description',
-      render: (v: string | undefined, r: any) => (r.mat_code ? v || '—' : r.remarks || '—'),
+      render: (v: string | undefined, r: any) => (r.mat_code ? v || '—' : '—'),
     },
   ]
 
@@ -364,7 +370,7 @@ const PettyCashDetailPage: React.FC = () => {
       </Card>
 
       <Card title={<span style={cardTitleStyle}>รายการ</span>} style={{ ...cardStyle, marginBottom: 16 }} loading={loading}>
-        <Table rowKey="id" columns={columns} dataSource={pc?.lines ?? []} pagination={false} size="small" scroll={{ x: 900 }} />
+        <Table rowKey="id" columns={columns} dataSource={pc?.lines ?? []} pagination={false} size="small" scroll={{ x: 1120 }} />
       </Card>
 
       <Card title={<span style={cardTitleStyle}>สรุปยอด</span>} style={{ ...cardStyle, marginBottom: 16 }} loading={loading}>
