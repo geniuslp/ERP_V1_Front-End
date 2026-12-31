@@ -28,8 +28,11 @@ const ACCEPTED_FILE_TYPES = '.jpg,.jpeg,.png,.gif,.webp,.xlsx,.xls,.csv,.pdf'
 const ALLOWED_FILE_EXTS = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'xlsx', 'xls', 'csv', 'pdf']
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
 
-interface ExistingFile { id: number; file_name: string; file_path: string; file_size: number | null }
-interface AttachedFile { uid: string; name: string; size: number; file: File }
+// Files are kept apart by who attaches them: GENERAL = the manager (tab ข้อมูลทั่วไป), ITEMS = the Section Head (tab รายละเอียดสินค้า)
+type FileSection = 'GENERAL' | 'ITEMS'
+const FILE_SECTION_TITLE: Record<FileSection, string> = { GENERAL: 'ไฟล์แนบจากผู้จัดการ', ITEMS: 'ไฟล์แนบจาก Section Head' }
+interface ExistingFile { id: number; file_name: string; file_path: string; file_size: number | null; section?: FileSection }
+interface AttachedFile { uid: string; name: string; size: number; file: File; section: FileSection }
 
 const getFileIcon = (fileName: string) => {
   const ext = fileName.split('.').pop()?.toLowerCase() ?? ''
@@ -80,10 +83,11 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   const [items, setItems] = useState<PDItem[]>([])
   const [savedItems, setSavedItems] = useState<PDItem[]>([]) // as stored on the server: source of the check print
   const [files, setFiles] = useState<AttachedFile[]>([])
-  const [isDragging, setIsDragging] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState<FileSection | null>(null)
+  const generalInputRef = useRef<HTMLInputElement>(null)
+  const itemsInputRef = useRef<HTMLInputElement>(null)
 
-  const addFiles = (list: FileList | null) => {
+  const addFiles = (section: FileSection, list: FileList | null) => {
     if (!list) return
     const next: AttachedFile[] = []
     const rejected: string[] = []
@@ -91,12 +95,14 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
       const ext = f.name.split('.').pop()?.toLowerCase() ?? ''
       if (!ALLOWED_FILE_EXTS.includes(ext)) { rejected.push(`${f.name} (ไม่รองรับไฟล์ประเภทนี้)`); return }
       if (f.size > MAX_FILE_SIZE) { rejected.push(`${f.name} (ไฟล์ใหญ่เกิน 10MB)`); return }
-      next.push({ uid: `${Date.now()}-${Math.random()}`, name: f.name, size: f.size, file: f })
+      next.push({ uid: `${Date.now()}-${Math.random()}`, name: f.name, size: f.size, file: f, section })
     })
     if (rejected.length > 0) message.warning(`ไม่สามารถแนบไฟล์: ${rejected.join(', ')}`)
     setFiles((prev) => {
-      if (prev.length + next.length > MAX_FILES) message.warning(`แนบได้สูงสุด ${MAX_FILES} ไฟล์`)
-      return [...prev, ...next].slice(0, MAX_FILES)
+      const same = prev.filter((x) => x.section === section)
+      const room = MAX_FILES - same.length - existing.filter((x) => (x.section ?? 'GENERAL') === section).length
+      if (next.length > room) message.warning(`แนบได้สูงสุด ${MAX_FILES} ไฟล์ต่อส่วน`)
+      return [...prev, ...next.slice(0, Math.max(room, 0))]
     })
   }
   const [jobNames, setJobNames] = useState<Record<string, string>>({})
@@ -240,7 +246,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
     }
     const fd = new FormData()
     fd.append('data', JSON.stringify(buildPayload(action)))
-    files.forEach((f) => fd.append('files', f.file))
+    files.forEach((f) => fd.append(f.section === 'ITEMS' ? 'item_files' : 'files', f.file))
     setSaving(true)
     try {
       const res = docId
@@ -334,17 +340,22 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   )
 
   // Attachment card: same look and rules as the Memo create page (dashed drop zone, chips, 10MB per file, same file types)
-  const attachCard = (
-    <Card title={<span style={{ fontWeight: 600, color: '#0f2d5e' }}>แนบไฟล์</span>} style={{ ...cardStyle, marginTop: 16 }}>
-      {!generalLocked && <input
-        ref={fileInputRef} type="file" multiple accept={ACCEPTED_FILE_TYPES} style={{ display: 'none' }}
-        onChange={(e) => { addFiles(e.target.files); (e.target as HTMLInputElement).value = '' }}
+  const attachSection = (section: FileSection, editable: boolean) => {
+    const saved = existing.filter((f) => (f.section ?? 'GENERAL') === section)
+    const picked = files.filter((f) => f.section === section)
+    const inputRef = section === 'ITEMS' ? itemsInputRef : generalInputRef
+    const isDragging = dragging === section
+    return (
+    <Card title={<span style={{ fontWeight: 600, color: '#0f2d5e' }}>{FILE_SECTION_TITLE[section]}</span>} style={{ ...cardStyle, marginTop: 16 }}>
+      {editable && <input
+        ref={inputRef} type="file" multiple accept={ACCEPTED_FILE_TYPES} style={{ display: 'none' }}
+        onChange={(e) => { addFiles(section, e.target.files); (e.target as HTMLInputElement).value = '' }}
       />}
-      {!generalLocked && <div
-        onClick={() => fileInputRef.current?.click()}
-        onDragOver={(e) => { e.preventDefault(); setIsDragging(true) }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={(e) => { e.preventDefault(); setIsDragging(false); addFiles(e.dataTransfer.files) }}
+      {editable && <div
+        onClick={() => inputRef.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setDragging(section) }}
+        onDragLeave={() => setDragging(null)}
+        onDrop={(e) => { e.preventDefault(); setDragging(null); addFiles(section, e.dataTransfer.files) }}
         style={{
           border: `1.5px dashed ${isDragging ? '#2563eb' : '#bfdbfe'}`, borderRadius: 10, padding: '20px 24px', cursor: 'pointer',
           background: isDragging ? '#eff6ff' : '#f8faff', transition: 'all 0.15s', display: 'flex', alignItems: 'center', gap: 12,
@@ -358,9 +369,9 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           </div>
         </div>
       </div>}
-      {existing.length > 0 && (
-        <div style={{ marginTop: generalLocked ? 0 : 14, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {existing.map((f) => (
+      {saved.length > 0 && (
+        <div style={{ marginTop: editable ? 14 : 0, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {saved.map((f) => (
             <div key={f.id} style={{
               display: 'inline-flex', alignItems: 'center', gap: 8, background: '#f8faff', border: '0.5px solid #bfdbfe',
               borderRadius: 8, padding: '6px 10px', fontSize: 13, color: '#1e40af', maxWidth: 280,
@@ -369,7 +380,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
               <a href={f.file_path} target="_blank" rel="noreferrer" title={f.file_name}
                 style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 160 }}>{f.file_name}</a>
               {f.file_size != null && <span style={{ fontSize: 11, color: '#6b7280', flexShrink: 0 }}>({formatSize(f.file_size)})</span>}
-              {!generalLocked && (
+              {editable && (
                 <CloseCircleFilled
                   onClick={() => { setRemoveIds((p) => [...p, f.id]); setExisting((p) => p.filter((x) => x.id !== f.id)) }}
                   style={{ fontSize: 14, color: '#93c5fd', cursor: 'pointer', flexShrink: 0 }}
@@ -379,11 +390,11 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           ))}
         </div>
       )}
-      {generalLocked && existing.length === 0 && <span style={{ color: '#9ca3af' }}>ไม่มีไฟล์แนบ</span>}
-      {files.length > 0 && (
+      {!editable && saved.length === 0 && picked.length === 0 && <span style={{ color: '#9ca3af' }}>ไม่มีไฟล์แนบ</span>}
+      {picked.length > 0 && (
         <>
           <div style={{ marginTop: 14, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {files.map((f) => (
+            {picked.map((f) => (
               <div key={f.uid} style={{
                 display: 'inline-flex', alignItems: 'center', gap: 8, background: '#f8faff', border: '0.5px solid #bfdbfe',
                 borderRadius: 8, padding: '6px 10px', fontSize: 13, color: '#1e40af', maxWidth: 280,
@@ -398,11 +409,16 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
               </div>
             ))}
           </div>
-          <div style={{ marginTop: 8, fontSize: 12, color: '#6b7280' }}>{files.length} ไฟล์ที่แนบ</div>
+          <div style={{ marginTop: 8, fontSize: 12, color: '#6b7280' }}>{picked.length} ไฟล์ที่แนบ</div>
         </>
       )}
     </Card>
-  )
+    )
+  }
+  const hasFiles = (section: FileSection) =>
+    existing.some((f) => (f.section ?? 'GENERAL') === section) || files.some((f) => f.section === section)
+  // the Section Head's card stays editable while the items tab is
+  const canAttachItems = !viewOnly && !bomOnly
 
   // Print: the same document as the normal Memo (MemoPrint), filled from the current form + items so it matches what is on
   // screen (a saved document is needed for the number). Memo PD has no สถานที่ส่งของ / หน่วยงาน, so those stay blank.
@@ -625,7 +641,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
   // the items tab keeps its own buttons usable in view mode (rows can still be opened), so it ignores the form-level disable
   const itemsTab = (
     <ConfigProvider componentDisabled={false}>
-      <MemoPDItemsTab items={items} onChange={setItems} readOnly={viewOnly} bomOnly={bomOnly} onRemoveRejected={canRemoveRejected ? removeRejected : undefined} deptEditable={showDecision} icEditable={canFillIc} />{attachCard}{viewOnly ? viewBar : actionBar}
+      <MemoPDItemsTab items={items} onChange={setItems} readOnly={viewOnly} bomOnly={bomOnly} onRemoveRejected={canRemoveRejected ? removeRejected : undefined} deptEditable={showDecision} icEditable={canFillIc} />{attachSection('ITEMS', canAttachItems)}{hasFiles('GENERAL') && attachSection('GENERAL', false)}{viewOnly ? viewBar : actionBar}
     </ConfigProvider>
   )
 
@@ -656,7 +672,7 @@ const MemoPDCreatePage: React.FC<{ mode?: 'view' | 'edit' }> = ({ mode }) => {
           // usable in view mode too, so it ignores the form-level disable
           tabBarExtraContent={printButton ? { right: <ConfigProvider componentDisabled={false}><div style={{ paddingBottom: 6, marginRight: 36 }}>{printButton}</div></ConfigProvider> } : undefined}
           items={[
-          { key: 'general', label: 'ข้อมูลทั่วไป', children: <>{generalTab}{attachCard}{!viewOnly && <ConfigProvider componentDisabled={false}>{actionBar}</ConfigProvider>}</>, forceRender: true },
+          { key: 'general', label: 'ข้อมูลทั่วไป', children: <>{generalTab}{attachSection('GENERAL', !generalLocked)}{hasFiles('ITEMS') && attachSection('ITEMS', false)}{!viewOnly && <ConfigProvider componentDisabled={false}>{actionBar}</ConfigProvider>}</>, forceRender: true },
           { key: 'items', label: 'รายละเอียดสินค้า', children: itemsTab, forceRender: true },
         ]} />
       </Form>
